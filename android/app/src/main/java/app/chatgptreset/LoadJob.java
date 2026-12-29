@@ -18,7 +18,7 @@ public final class LoadJob extends JobService {
     private static final int REGULAR = 1, ASKED = 2;
     private volatile Thread work;
 
-    /** asked: the person has tapped Refresh, or has opened the app. */
+    /** asked: the person has tapped Refresh on the widget. */
     static void start(Context context, boolean asked) {
         JobScheduler jobs = context.getSystemService(JobScheduler.class);
         int id = asked ? ASKED : REGULAR;
@@ -36,22 +36,32 @@ public final class LoadJob extends JobService {
         context.getSystemService(JobScheduler.class).cancelAll();
     }
 
+    /** Loads at once, for the open app. With no network it says so, and a job loads the news when there is one. */
+    static void now(Context context) {
+        Context app = context.getApplicationContext();
+        new Thread(() -> {
+            if (!load(app)) start(app, false);
+        }).start();
+    }
+
+    private static synchronized boolean load(Context context) {
+        Store store = new Store(context);
+        boolean done = false;
+        try {
+            long now = System.currentTimeMillis();
+            store.save(Newsroom.load(new Net(), store.items(), store.linksAt(), now, ZoneId.systemDefault()), now);
+            done = true;
+        } catch (Exception e) {
+            Log.w("LimitReset", "no news now: " + e);
+            store.fail();
+        }
+        WidgetProvider.redraw(context);
+        return done;
+    }
+
     @Override
     public boolean onStartJob(JobParameters params) {
-        work = new Thread(() -> {
-            Store store = new Store(this);
-            boolean failed = false;
-            try {
-                long now = System.currentTimeMillis();
-                store.save(Newsroom.load(new Net(), store.items(), store.linksAt(), now, ZoneId.systemDefault()), now);
-            } catch (Exception e) {
-                Log.w("LimitReset", "no news now", e);
-                store.fail();
-                failed = true;
-            }
-            WidgetProvider.redraw(this);
-            jobFinished(params, failed);
-        });
+        work = new Thread(() -> jobFinished(params, !load(this)));
         work.start();
         return true;
     }

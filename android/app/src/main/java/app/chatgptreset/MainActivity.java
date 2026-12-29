@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
         store = new Store(this);
         findViewById(R.id.add).setOnClickListener(v -> add());
         findViewById(R.id.reload).setOnClickListener(v -> {
-            LoadJob.start(this, true);
+            LoadJob.now(this);
             Toast.makeText(this, "Обновляю новости", Toast.LENGTH_SHORT).show();
         });
     }
@@ -35,7 +35,7 @@ public final class MainActivity extends Activity {
         super.onStart();
         store.file.registerOnSharedPreferenceChangeListener(changed);
         show();
-        if (System.currentTimeMillis() - store.loadedAt() > 10 * 60000L) LoadJob.start(this, true);
+        if (System.currentTimeMillis() - store.loadedAt() > 10 * 60000L) LoadJob.now(this);
     }
 
     @Override
