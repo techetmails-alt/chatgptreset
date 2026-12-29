@@ -1,0 +1,6 @@
+{"level": 2, "use": "personal", "core": "latest news about ChatGPT usage limits being reset or changed, with real titles and dates", "asked": "none", "theme": null, "manner": null, "play": false, "build": "news", "ideas": [
+{"name": "Days since change", "body": "split, a plate with the age of the newest limits news beside its title", "move": "plate", "holds": "plate shows how long ago the last limits news came, rows show titles", "ground": "#0F5A4A, #0B4438, #BFEBDD, #0E332B", "rows": "title 2 lines, date and source under it", "fit": 5, "calm": false},
+{"name": "News timeline", "body": "list, a lane of the last 30 days", "move": "lane", "holds": "marks on the lane show when limits news came", "ground": "#1B4F8F, #143C6E, #C6DEFF, #12305A", "rows": "title 2 lines, date under it", "fit": 4, "calm": false},
+{"name": "Limit level", "body": "level, a battery like bar", "move": "level", "holds": "fill shows how recent the last change is", "ground": "#4A3A8C, #382B6D, #DAD0FF, #2A2154", "rows": "title and date", "fit": 2, "calm": false},
+{"name": "Quiet headlines", "body": "list, type and one box", "move": "split", "holds": "the box holds the newest title, rows the rest", "ground": "#F4F5F2, #E4E8E1, #0F6B55, #17211D", "rows": "title 2 lines, date under it", "fit": 4, "calm": true}
+]}

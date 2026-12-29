@@ -1,0 +1,16 @@
+# Secrets
+.env
+.env.*
+
+# Installed packages
+node_modules/
+
+# Written by the widget checker, or saved replies of news sites
+gpt-limits/kept/
+gpt-limits/.new
+gpt-limits/.rounds.json
+gpt-limits/*.svg
+gpt-limits/index.html
+gpt-limits/preview.json
+gpt-limits/replies.json
+gpt-limits/start.js
