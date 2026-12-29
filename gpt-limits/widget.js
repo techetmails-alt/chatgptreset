@@ -10,7 +10,7 @@ const LANG = "ru";
 const ABOUT = /chatgpt|codex|openai|gpt/i, LIMITS = /лимит|квот|сброс|сбрас|limit|quota|reset/i, RESET = /^(?!.*как работа).*(сброс|сбрас|обнул|восстанов|reset)/i;
 
 const M = Modifier, { Normal, SemiBold, Bold } = FontWeight, mid = Alignment.CenterVertically;
-const K = { ground: ColorProvider("#9E0117", "#69040D"), ink: ColorProvider("#FFFFFF", "#FFFFFF"), soft: ColorProvider("#EAC7CC", "#D5B9BC"), box: ColorProvider("#810010", "#4F0107"), accent: ColorProvider("#00067E", "#00067E"), onAccent: ColorProvider("#FFFFFF", "#FFFFFF"), track: ColorProvider("#AE2C3E", "#90454C") };
+const K = { ground: ColorProvider("#910015", "#64040C"), ink: ColorProvider("#FFFFFF", "#FFFFFF"), soft: ColorProvider("#EAC7CC", "#D5B9BC"), box: ColorProvider("#76000F", "#4B0107"), accent: ColorProvider("#00067E", "#00067E"), onAccent: ColorProvider("#FFFFFF", "#FFFFFF"), track: ColorProvider("#AE2C3E", "#90454C") };
 const edge = ctx => (ctx.width < 150 || ctx.height < 130 ? 16 : 20);
 const say = (text, size, weight, color, m = M, more) => Text(String(text), m, { fontSize: size, fontWeight: weight, color, letterSpacing: 0, maxLines: 1, overflow: TextOverflow.Ellipsis, ...(more?.maxLines > 1 && size < 20 ? { lineHeight: size * 1.3 } : {}), ...more });
 const heroSize = (value, room, most = 34) => [48, 34, 28].find(s => s <= most && [...String(value)].reduce((w, c) => w + (/[a-z .,:]/.test(c) ? 0.52 : c > '\u2E7F' ? 1 : 0.6), 0) * s <= room * 0.92) ?? 20;
