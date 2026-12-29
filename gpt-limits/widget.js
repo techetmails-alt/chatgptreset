@@ -10,7 +10,7 @@ const LANG = "ru";
 const ABOUT = /chatgpt|codex|openai|gpt/i, LIMITS = /лимит|квот|сброс|сбрас|limit|quota|reset/i, RESET = /^(?!.*как работа).*(сброс|сбрас|обнул|восстанов|reset)/i;
 
 const M = Modifier, { Normal, SemiBold, Bold } = FontWeight, mid = Alignment.CenterVertically;
-const K = { ground: ColorProvider("#9E0117", "#69040D"), ink: ColorProvider("#FFFFFF", "#FFFFFF"), soft: ColorProvider("#EAC7CC", "#D5B9BC"), box: ColorProvider("#810010", "#4F0107"), accent: ColorProvider("#FFD57B", "#FFD57B"), onAccent: ColorProvider("#69040D", "#69040D"), track: ColorProvider("#AE2C3E", "#90454C") };
+const K = { ground: ColorProvider("#9E0117", "#69040D"), ink: ColorProvider("#FFFFFF", "#FFFFFF"), soft: ColorProvider("#EAC7CC", "#D5B9BC"), box: ColorProvider("#810010", "#4F0107"), accent: ColorProvider("#00067E", "#00067E"), onAccent: ColorProvider("#FFFFFF", "#FFFFFF"), track: ColorProvider("#AE2C3E", "#90454C") };
 const edge = ctx => (ctx.width < 150 || ctx.height < 130 ? 16 : 20);
 const say = (text, size, weight, color, m = M, more) => Text(String(text), m, { fontSize: size, fontWeight: weight, color, letterSpacing: 0, maxLines: 1, overflow: TextOverflow.Ellipsis, ...(more?.maxLines > 1 && size < 20 ? { lineHeight: size * 1.3 } : {}), ...more });
 const heroSize = (value, room, most = 34) => [48, 34, 28].find(s => s <= most && [...String(value)].reduce((w, c) => w + (/[a-z .,:]/.test(c) ? 0.52 : c > '\u2E7F' ? 1 : 0.6), 0) * s <= room * 0.92) ?? 20;
@@ -73,7 +73,7 @@ async function directLinks() {
   }));
   return found;
 }
-const searchOf = n => "https://duckduckgo.com/?q=" + encodeURIComponent(n.title.split(/\s+/).slice(0, 9).join(" ") + (n.home ? " site:" + n.home.replace(/^www\./, "") : ""));
+const searchOf = n => "https://duckduckgo.com/?q=" + encodeURIComponent(n.title.split(/\s+/).slice(0, 7).join(" ") + (n.home ? " site:" + n.home.replace(/^www\./, "") : ""));
 
 async function fromBackup() {
   const r = await fetch(BACKUP);
@@ -117,7 +117,8 @@ const eventsOf = n => {
 };
 const isOpen = text => sentences(text ?? "").some(s => /сброс|ресет/i.test(s) && /неизвестн|не планиру/i.test(s) && !/врем|час/i.test(s));   // "whether there will be another one is not known"
 
-const wait = ms => (ms < HOUR / 2 ? "вот-вот" : ms < 1.5 * HOUR ? "через час" : ms < 36 * HOUR ? "через " + Math.round(ms / HOUR) + " ч" : "через " + plural(Math.round(ms / DAY), "день", "дня", "дней"));
+const HALF = HOUR / 2;   // the wait goes down by half hours: "через 13,5 ч"
+const wait = ms => (ms < HALF / 2 ? "вот-вот" : ms < 1.5 * HALF ? "через 30 мин" : ms < 2.5 * HALF ? "через час" : ms < 36 * HOUR ? "через " + String(Math.round(ms / HALF) / 2).replace(".", ",") + " ч" : "через " + plural(Math.round(ms / DAY), "день", "дня", "дней"));
 
 // What each size says: the promised reset, else the one to expect while they are daily, else the last one.
 const facts = ctx => {
@@ -168,9 +169,9 @@ widget = {
     ctx.state.items = items.map(({ home, ...n }) => { const url = n.url ?? known[plainKey(n.title)]; return { ...n, direct: !!url, url: url ?? searchOf({ ...n, home }) }; });
     ctx.state.loaded = ctx.now;
   },
-  timeline(ctx) {   // each hour of the wait, the moment itself, the next midnight
-    const f = facts(ctx), hours = f.at && f.hour ? Array.from({ length: 36 }, (_, k) => ({ at: f.at - (k + 0.5) * HOUR + 1000, state: {} })).filter(e => e.at > ctx.now).slice(-4) : [];
-    return [...hours, ...midnights(ctx.now, 1), ...(f.at ? [{ at: f.at + 60000, state: {} }] : [])].filter(e => e.at > ctx.now).sort((a, b) => a.at - b.at).filter((e, i, all) => !i || e.at > all[i - 1].at);
+  timeline(ctx) {   // each half hour of the wait, the moment itself, the next midnight
+    const f = facts(ctx), halves = f.at && f.hour ? Array.from({ length: 72 }, (_, k) => ({ at: f.at - (k + 0.5) * HALF + 1000, state: {} })).filter(e => e.at > ctx.now).slice(-5) : [];
+    return [...halves, ...midnights(ctx.now, 1), ...(f.at ? [{ at: f.at + 60000, state: {} }] : [])].filter(e => e.at > ctx.now).sort((a, b) => a.at - b.at).filter((e, i, all) => !i || e.at > all[i - 1].at);
   },
   actions: { async refresh(ctx) { await widget.load(ctx); } },
   lockScreen: {
@@ -186,26 +187,27 @@ widget = {
     const refresh = IconButton(M.size(20).requiredSize(32), { onClick: action("refresh") }, Icon("arrowClockwise", M.size(20), { tint: K.soft, contentDescription: "Обновить" }));
     const big = (room, most) => say(f.value, heroSize(f.value, room, most), Bold, K.ink);
 
-    // The hour stands out in amber. With none, the words say so.
-    const time = room => (f.hour ? say(f.hour, 20, Bold, K.accent) : say(room < 110 ? "без часа" : f.sub, 13, Normal, K.soft));
+    // The hour stands out in white on a dark blue plate. With none, the words say so.
+    const plate = (text, side, top) => Box(M.background(K.accent, RoundedCornerShape(8)).padding({ horizontal: side, vertical: top }), text);
+    const time = room => (f.hour ? plate(say(f.hour, 20, Bold, K.onAccent), 8, H < 190 ? 1 : 2) : say(room < 110 ? "без часа" : f.sub, 13, Normal, K.soft));
     const label = say(f.label, 13, SemiBold, K.soft);
     const was = f.before ? (f.before.done ? "прошёл " : "обещали ") + f.before.value : null;
-    // The headlines, each a link and each whole. The mark of a row on a reset is amber.
+    // The headlines, each a link and each whole. A row on a reset has a dark blue mark, or its date on a dark blue plate.
     // Rows are as high as their titles need. Each screen of the list ends on a whole row: its rows share the spare room.
     const long = text => [...text].reduce((a, c) => a + (/[A-ZА-ЯЁШЩЖМЮ%@]/.test(c) ? 0.72 : /[шщжмюыфmw]/.test(c) ? 0.8 : /[ .,:;()ilj|«»-]/.test(c) ? 0.36 : 0.57), 0) * 13 * ctx.fontScale;
     const note = (room, size = 13) => { const t = f.notes.find(t => long(t) * size / 13 <= room) ?? f.notes[f.notes.length - 1]; return t ? say(t, long(t) * size / 13 <= room ? size : 13, size > 13 ? SemiBold : Normal, K.ink) : null; };   // how long it is until then
     const list = (room, first) => {
-      const beside = wide, mark = !beside && w >= 200, tw = w - (beside ? 46 : mark ? 16 : 0), pages = [];
-      const need = n => { let lines = 1, x = 0; for (const word of n.title.split(/\s+/)) { const c = long(word); if (c > tw) return Infinity; if (x + c > tw) { lines++; x = 0; } x += c + 5 * ctx.fontScale; } return beside ? Math.max(2, lines) * 17 * ctx.fontScale + 8 : (lines * 17 + 20) * ctx.fontScale + 8; };
+      const beside = wide, mark = !beside && w >= 200, tw = w - (beside ? 54 : mark ? 16 : 0), pages = [];
+      const need = n => { let lines = 1, x = 0; for (const word of n.title.split(/\s+/)) { const c = long(word); if (c > tw) return Infinity; if (x + c > tw) { lines++; x = 0; } x += c + 5 * ctx.fontScale; } return beside ? Math.max(2, lines) * 17 * ctx.fontScale + 12 : (lines * 17 + 20) * ctx.fontScale + (mark ? 8 : 13); };
       for (const n of f.all) { const high = need(n), page = pages[pages.length - 1]; if (high === Infinity) continue; if (page && page.sum + high <= room) { page.rows.push([n, high]); page.sum += high; } else pages.push({ rows: [[n, high]], sum: high }); }
       const rows = pages.flatMap(g => g.rows.map(([n, high]) => ({ n, part: g.sum > room ? 0 : (high + (room - g.sum) / g.rows.length) / room })));
       if (!rows.length && !first) return Box(M.weight(1).fillMaxWidth().background(K.box, RoundedCornerShape(16)).padding(12), { contentAlignment: Alignment.Center }, say(ctx.state.loaded ? "Новостей нет" : "Новости", 13, SemiBold, K.soft));
-      const meta = n => [dateOf(n.day) + " · " + n.site].find(t => long(t) < tw) ?? dateOf(n.day);
+      const meta = n => [dateOf(n.day) + " · " + n.site].find(t => long(t) < tw - (mark ? 0 : 12)) ?? dateOf(n.day);
       return LazyColumn(M.weight(1), first ? item({ key: "first" }, first) : null, items(rows, { key: r => r.n.url }, ({ n, part }) =>
         Row((part ? M.fillMaxWidth().fillParentMaxHeight(part) : M.fillMaxWidth()).clickable(openUrl(n.url)), { verticalAlignment: mid, horizontalArrangement: Arrangement.spacedBy(10) },
-          beside ? Column(M.width(36), { verticalArrangement: Arrangement.spacedBy(4) }, dateOf(n.day).split(" ").map((t, i) => say(t, 13, i ? Normal : Bold, n.reset ? K.accent : K.soft))) : null,
+          beside ? Column(M.width(44).background(n.reset ? K.accent : K.box, RoundedCornerShape(8)).padding({ start: 6, vertical: 2 }), { verticalArrangement: Arrangement.spacedBy(4) }, dateOf(n.day).split(" ").map((t, i) => say(t, 13, i ? Normal : Bold, n.reset ? K.onAccent : K.soft))) : null,
           mark ? Box(M.size(6, 36).background(n.reset ? K.accent : K.soft, CircleShape)) : null,
-          Column(M.weight(1), { verticalArrangement: Arrangement.spacedBy(4) }, say(n.title, 13, SemiBold, K.ink, M, { maxLines: 12 }), beside ? null : say(meta(n), 13, Normal, n.reset ? K.accent : K.soft)))));
+          Column(M.weight(1), { verticalArrangement: Arrangement.spacedBy(4) }, say(n.title, 13, SemiBold, K.ink, M, { maxLines: 12 }), beside ? null : n.reset && !mark ? plate(say(meta(n), 13, Normal, K.onAccent), 6, 2) : say(meta(n), 13, Normal, K.soft)))));
     };
 
     const open = f.url ? M.fillMaxSize().clickable(openUrl(f.url)) : M.fillMaxSize(), gap = { verticalArrangement: Arrangement.spacedBy(4) };   // the day opens the news that names it
@@ -218,14 +220,14 @@ widget = {
     else if (wide) body = Column(M.padding(E),
       Row(M.fillMaxWidth(), { verticalAlignment: mid, horizontalArrangement: Arrangement.spacedBy(12) }, big(w * 0.4, 28), f.usual ? Column(gap, time(w), say("обычно", 17, Normal, K.soft)) : time(w),
         Column(M.weight(1), { ...gap, horizontalAlignment: Alignment.End }, label, note(90)), refresh),
-      Spacer(M.height(8)), list(H - 2 * E - (f.usual ? 56 : 44)));
-    else { const roomy = w > 200, side = w > 300 && f.hour;
+      Spacer(M.height(8)), list(H - 2 * E - (f.usual ? 60 : 44)));
+    else { const roomy = w > 200, side = w >= 325 && f.hour;
       const head = roomy ? Column(gap, Row(M.fillMaxWidth(), { verticalAlignment: mid }, say(f.label + (w > 300 ? " · ChatGPT" : ""), 13, SemiBold, K.soft, M.weight(1)), refresh),
-          Row({ verticalAlignment: mid, horizontalArrangement: Arrangement.spacedBy(12) }, big(w * 0.55, 34), time(w), side ? Column(gap, note(100), f.usual ? say("обычное время", 13, Normal, K.soft) : null) : null), side ? null : note(w))
+          Row({ verticalAlignment: mid, horizontalArrangement: Arrangement.spacedBy(12) }, big(w * 0.55, 34), time(w), side ? Column(gap, note(100), f.usual ? say("обычно", 13, Normal, K.soft) : null) : null), side ? null : note(w))
         : Column(gap, label, big(w, 34), time(w), note(w, 17), f.usual ? say(w < 130 * ctx.fontScale ? "обычно" : "обычное время", 17, Normal, K.soft) : null);
       const past = f.before && (roomy || (H >= 480 && w >= 130)) ? Row(M.fillMaxWidth().padding({ top: 10 }).background(K.box, RoundedCornerShape(16)).padding({ horizontal: 12, vertical: 10 }), { horizontalArrangement: Arrangement.SpaceBetween },
         say(w > 300 ? (f.before.done ? "Прошлый сброс прошёл" : "Прошлый был обещан") : roomy ? (f.before.done ? "Прошёл" : "Обещали") : was, 13, Normal, K.soft), roomy ? say(f.before.value + (f.before.hour ? ", " + f.before.hour.slice(2) : ""), 13, SemiBold, K.ink) : null) : null;
-      body = Column(M.padding(E), head, past, Spacer(M.height(8)), list(H - 2 * E - ((roomy ? 66 : 90) + (side || !f.notes.length ? 0 : roomy ? 20 : f.usual ? 50 : 25) + (past ? 17 : 0)) * ctx.fontScale - (past ? 30 : 0) - 8)); }
+      body = Column(M.padding(E), head, past, Spacer(M.height(8)), list(H - 2 * E - ((roomy ? 66 : 94) + (side || !f.notes.length ? 0 : roomy ? 20 : f.usual ? 50 : 25) + (past ? 17 : 0)) * ctx.fontScale - (past ? 30 : 0) - 8)); }
     return Surface({ color: K.ground, contentColor: K.ink }, body);
   },
 };
