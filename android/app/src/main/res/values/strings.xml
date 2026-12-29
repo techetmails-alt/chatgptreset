@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Сброс лимитов</string>
+    <string name="widget_description">Когда ChatGPT и Codex снова сбросят лимиты</string>
+    <string name="refresh">Обновить</string>
+    <string name="add">Добавить виджет</string>
+    <string name="loading">Загрузка</string>
+    <string name="no_news">Новостей пока нет</string>
+    <string name="about">Дату и час приложение берёт из новостей, поэтому они примерные. Время показано по часам вашего телефона. Новости обновляются примерно каждые 30 минут.\n\nЕсли виджет отстаёт, разрешите приложению работать без ограничений батареи: Настройки → Приложения → Сброс лимитов → Батарея.\n\nПриложение не связано с OpenAI и ничего о вас не собирает.</string>
+</resources>

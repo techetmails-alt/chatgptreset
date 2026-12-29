@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/ground"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="16dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="8dp">
+
+    <LinearLayout android:id="@+id/head" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/label" style="@style/Words.Label" />
+        <TextView android:id="@+id/value" style="@style/Words.Hero" android:layout_marginTop="4dp" />
+        <TextView android:id="@+id/hour" style="@style/Words.Hour" android:layout_marginTop="4dp" />
+        <TextView android:id="@+id/sub" style="@style/Words.Soft" android:layout_marginTop="4dp" />
+        <TextView android:id="@+id/wait" style="@style/Words.Strong" android:layout_marginTop="6dp" android:textSize="15sp" />
+        <TextView android:id="@+id/usual" style="@style/Words.Soft" android:layout_marginTop="4dp" />
+    </LinearLayout>
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="8dp" android:layout_weight="1">
+        <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:dividerHeight="0dp" android:listSelector="@android:color/transparent" android:scrollbars="none" />
+        <TextView android:id="@+id/empty" style="@style/Words.Soft" android:layout_gravity="center" android:text="@string/no_news" />
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
+
+    <ImageView android:id="@+id/mark" android:layout_width="6dp" android:layout_height="36dp" android:layout_marginEnd="10dp" android:importantForAccessibility="no" android:src="@drawable/mark_reset" />
+
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/title" style="@style/Words.Strong" android:lineSpacingExtra="2dp" android:maxLines="8" />
+        <TextView android:id="@+id/meta" style="@style/Words.Soft" android:layout_marginTop="3dp" />
+    </LinearLayout>
+</LinearLayout>

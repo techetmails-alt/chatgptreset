@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/ground" android:fitsSystemWindows="true">
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+            <LinearLayout android:id="@+id/head" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:id="@+id/label" style="@style/Words.Label" android:textSize="15sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:gravity="center_vertical">
+                    <TextView android:id="@+id/value" style="@style/Words.Hero" android:layout_marginEnd="12dp" />
+                    <TextView android:id="@+id/hour" style="@style/Words.Hour" />
+                </LinearLayout>
+                <TextView android:id="@+id/below" style="@style/Words" android:layout_marginTop="8dp" android:maxLines="3" android:textSize="15sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/past" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:background="@drawable/box" android:padding="14dp">
+                <TextView android:id="@+id/past_label" style="@style/Words.Soft" android:layout_width="0dp" android:layout_weight="1" />
+                <TextView android:id="@+id/past_value" style="@style/Words.Strong" />
+            </LinearLayout>
+            <Button android:id="@+id/add" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:background="@drawable/button" android:minHeight="48dp" android:stateListAnimator="@null" android:text="@string/add" android:textAllCaps="false" android:textColor="@color/ink" android:textSize="15sp" />
+            <Button android:id="@+id/reload" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/button_soft" android:minHeight="48dp" android:stateListAnimator="@null" android:text="@string/refresh" android:textAllCaps="false" android:textColor="@color/ink" android:textSize="15sp" />
+            <LinearLayout android:id="@+id/rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:orientation="vertical" />
+            <TextView style="@style/Words.Soft" android:layout_marginTop="16dp" android:lineSpacingExtra="3dp" android:maxLines="40" android:text="@string/about" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The signing key stays out of the repository. Without it the build makes an unsigned APK.
+def signing = new Properties()
+def signingFile = rootProject.file('signing/signing.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace = 'app.chatgptreset'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'app.chatgptreset'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    signingConfigs {
+        if (signingFile.exists()) release {
+            storeFile = rootProject.file('signing/' + signing['file'])
+            storePassword = signing['password']
+            keyAlias = signing['alias']
+            keyPassword = signing['password']
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig = signingConfigs.findByName('release')
+        }
+    }
+    // Google Play alone reads this list of libraries, and the app has none.
+    dependenciesInfo {
+        includeInApk = false
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

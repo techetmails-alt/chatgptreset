@@ -14,3 +14,11 @@ gpt-limits/index.html
 gpt-limits/preview.json
 gpt-limits/replies.json
 gpt-limits/start.js
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+# The key that signs the app. It must never be published.
+android/signing/
+*.jks
+*.keystore

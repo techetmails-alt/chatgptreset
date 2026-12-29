@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/head"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/ground"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp">
+
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/label" style="@style/Words.Label" />
+        <TextView android:id="@+id/value" style="@style/Words.Hero" android:layout_marginTop="4dp" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/hour" style="@style/Words.Hour" />
+        <TextView android:id="@+id/sub" style="@style/Words.Soft" />
+        <TextView android:id="@+id/wait" style="@style/Words" android:layout_marginTop="4dp" />
+        <TextView android:id="@+id/usual" style="@style/Words.Soft" android:layout_marginTop="4dp" />
+    </LinearLayout>
+</LinearLayout>
