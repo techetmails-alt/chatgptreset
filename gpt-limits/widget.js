@@ -1,8 +1,11 @@
-// When OpenAI resets the limits of ChatGPT and Codex: the day and hour that the headlines name, the reset before it, the headlines.
+// When OpenAI resets the limits of ChatGPT and Codex: the day and hour that the news names, how long that is, the reset before it, the headlines.
 const QUERY = "(ChatGPT OR Codex OR OpenAI) (лимиты OR лимитов OR лимит) when:30d";
 const NEWS = "https://news.google.com/rss/search?hl=ru&gl=RU&ceid=RU:ru&q=" + encodeURIComponent(QUERY);
 const BACKUP = "https://hn.algolia.com/api/v1/search_by_date?query=codex%20limits&tags=story&hitsPerPage=50";
 const LINKS = ["https://www.bing.com/news/search?setlang=ru&cc=ru&q=%D1%81%D0%B1%D1%80%D0%BE%D1%81%20%D0%BB%D0%B8%D0%BC%D0%B8%D1%82%D0%BE%D0%B2%20Codex", "https://www.bing.com/news/search?setlang=ru&cc=ru&q=%D0%BB%D0%B8%D0%BC%D0%B8%D1%82%D1%8B%20ChatGPT"];
+// Two papers that give the whole text of a note, where the hour stands, with its own address.
+const ROZETKED = "https://rozetked.me/search?q=%D0%BB%D0%B8%D0%BC%D0%B8%D1%82%D1%8B%20Codex";
+const GEEK = "https://the-geek.ru/wp-json/wp/v2/posts?search=%D0%BB%D0%B8%D0%BC%D0%B8%D1%82%D1%8B%20Codex&per_page=4&_fields=link,title,date_gmt,modified_gmt,content";
 const LANG = "ru";
 const ABOUT = /chatgpt|codex|openai|gpt/i, LIMITS = /лимит|квот|сброс|сбрас|limit|quota|reset/i, RESET = /^(?!.*как работа).*(сброс|сбрас|обнул|восстанов|reset)/i;
 
@@ -25,6 +28,7 @@ const dayOf = (when, zone) => {
 const sayDay = (day, locale, options = { weekday: "short", month: "short", day: "numeric" }) => formatOf(locale, { ...options, timeZone: "UTC" }).format(new Date(day * DAY));
 const midnights = (now, n = 3) => Array.from({ length: n }, (_, i) => { const d = new Date(now); return { at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() + 1000, state: {} }; });
 
+const plural = (n, one, few, many) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
 const dateOf = day => sayDay(day, LANG, { month: "short", day: "numeric" });
 
 const plain = s => String(s ?? "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;|\u00A0/g, " ").replace(/&amp;/g, "&").trim();
@@ -39,6 +43,18 @@ async function fromNews() {
     const site = part(x, "source"), full = part(x, "title"), tail = " - " + site;
     return { title: site && full.endsWith(tail) ? full.slice(0, -tail.length) : full, site, home: (x.match(/<source url="https?:\/\/([^"\/]+)/) || [])[1] ?? "", at: Date.parse(part(x, "pubDate")) };
   });
+}
+const bare = html => plain(html.replace(/<[^>]+>/g, " ")).replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(+c)).replace(/\s+/g, " ").trim();
+async function fromPapers() {
+  const get = async (address, read) => { try { const r = await fetch(address); return r.ok ? read(await r.text()) : []; } catch (e) { console.log("paper", e.message); return []; } };   // the headlines of Google go on without it
+  const [a, b] = await Promise.all([
+    get(ROZETKED, page => page.split("post-in-list").slice(1).map(x => {
+      const head = x.match(/<h2[^>]*>\s*<a\s+href="(https:\/\/rozetked\.me\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/) || [], when = (x.match(/data-datum="([\d-]+) ([\d:]+)"/) || []);
+      return { title: bare(head[2] ?? ""), site: "Rozetked.me", url: head[1], at: Date.parse(when[1] + "T" + when[2] + "+03:00"), text: [...x.matchAll(/<p class="__paragraph[^>]*>([\s\S]*?)<\/p>/g)].map(m => bare(m[1])).join(" ") };
+    })),
+    get(GEEK, page => JSON.parse(page).map(x => ({ title: bare(x.title.rendered), site: "The GEEK", url: String(x.link), at: Date.parse(x.date_gmt + "Z"), changed: Date.parse(x.modified_gmt + "Z"), text: bare(x.content.rendered) }))),
+  ]);
+  return [...a, ...b].filter(n => n.title && n.at > 0 && /^https:\/\/(rozetked\.me|the-geek\.ru)\//.test(n.url));
 }
 // Links of Google News stop at its sign-in and consent pages. So a row opens the address of the article itself, which Bing names,
 // or, where Bing does not know the article, a search for its headline on the site of the paper.
@@ -65,51 +81,97 @@ async function fromBackup() {
   return (await r.json()).hits.map(h => ({ title: plain(h.title), site: "Hacker News", url: "https://news.ycombinator.com/item?id=" + h.objectID, at: h.created_at_i * 1000 }));
 }
 
-// The day and hour of a reset, out of its headline: "28 декабря в 03:00 мск", "до 03:00 21 декабря", "к утру 27 декабря". Hours in Russian news are Moscow time (UTC+3).
-const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"], HOUR = 3600000, MSK = 3 * HOUR;
-const DONE = /сбросила|обнулила|восстановила|обнуляет|обнуляют/i, DAILY = /ежедневн|кажд(ый|ые) (день|сутки)/i;
-const eventOf = n => {
-  const d = n.title.match(new RegExp("(\\d{1,2}) (" + MONTHS.join("|") + ")", "i")), t = n.title.match(/(?:^|\D)([01]?\d|2[0-3]):([0-5]\d)(?!\d)/), clock = t ? t[1] * HOUR + t[2] * 60000 : null;
-  if (d) {
-    const year = new Date(n.at + MSK).getUTCFullYear(), day = [year - 1, year, year + 1].map(y => Date.UTC(y, MONTHS.indexOf(d[2].toLowerCase()), +d[1])).sort((a, b) => Math.abs(a - n.at) - Math.abs(b - n.at))[0];
-    return { n, timed: !!t, clock, at: day - MSK + (clock ?? 12 * HOUR), end: day - MSK + (clock ?? DAY) };   // with no hour it can come until the end of that day
-  }
-  if (t) { const day = Math.floor((n.at + MSK) / DAY) * DAY - MSK + clock, at = day > n.at ? day : day + DAY; return { n, timed: true, clock, at, end: at }; }
-  return DONE.test(n.title) ? { n, timed: false, clock: null, at: n.at, end: n.at } : null;
+// The resets that a note names: "28 декабря в 03:00 мск", "29 декабря в три часа ночи", "ночью с 29 на 30 число", "29 декабря по времени США".
+// Hours in Russian news are Moscow time (UTC+3). d: midnight in Moscow, c: the hour or null, k: how exact, p: when it was written, done: the note says that it has come.
+const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"], NAME = MONTHS.join("|"), HOUR = 3600000, MSK = 3 * HOUR;
+const HOURS = [["двенадцат", 12], ["одиннадцат", 11], ["десят", 10], ["девят", 9], ["вос", 8], ["сем", 7], ["шест", 6], ["пят", 5], ["четыр", 4], ["тр", 3], ["дв", 2]];
+const DONE = /сбросила|обнулила|восстановила|обнуляет|обнуляют/i, CAME = /состоял|случил|заверш|прош[её]л|сбросила|обнулила|восстановила|о восстановлении|восстановлен/i, DAILY = /ежедневн|кажд(ый|ые) (день|сутки)/i;
+const ON = /сброс|сбрас|ресет|обнул|восстан|лимит|квот|обновлени|раскат|произойд|состоя/i, sentences = text => text.split(/(?<=[.!?])\s+/).filter(x => !/^(обновлено|опубликовано)/i.test(x));
+const nearest = (n, month, near) => { const y = new Date(near + MSK).getUTCFullYear(), m = new Date(near + MSK).getUTCMonth(), all = month >= 0 ? [y - 1, y, y + 1].map(x => Date.UTC(x, month, n)) : [m - 1, m, m + 1].map(x => Date.UTC(y, x, n)); return all.map(x => x - MSK).sort((a, b) => Math.abs(a - near) - Math.abs(b - near))[0]; };
+const clockOf = m => {
+  if (m[1]) return m[1] * HOUR + m[2] * 60000;
+  if (!m[4]) return 0;   // midnight
+  const word = (m[3] ?? "").toLowerCase(), h = +word || (HOURS.find(([stem]) => word.startsWith(stem)) ?? [0, 1])[1];
+  return (/дня|вечера/i.test(m[4]) ? h % 12 + 12 : /ночи/i.test(m[4]) ? h % 12 : h) * HOUR;
 };
+const eventsIn = (s, p, title) => {
+  const found = [], monthOf = x => MONTHS.indexOf(x.toLowerCase()), days = [...s.matchAll(new RegExp("(?<!\\d)(\\d{1,2})\\s+(" + NAME + ")", "gi"))].map(m => ({ from: m.index, to: m.index + m[0].length, d: nearest(+m[1], monthOf(m[2]), p) }));
+  for (const m of s.matchAll(/(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)|(?<![а-яё])полу?ноч[ьи]|(?<![а-яё\d])(?:(\d{1,2}|[а-яё]+)\s+)?час[а-яё]*\s+(ночи|утра|дня|вечера)/gi)) {
+    const to = m.index + m[0].length, gap = x => Math.max(x.from - to, m.index - x.to), day = days.filter(x => gap(x) <= 32).sort((a, b) => gap(a) - gap(b))[0], after = s.slice(to, to + 35).split(/[,;.]/)[0];
+    let c = clockOf(m), d = day?.d;
+    if (/тихоокеан|\bP[SD]?T\b/.test(after) && !/мск|моск/i.test(after)) { const month = new Date(p).getUTCMonth(); c += (month > 2 && month < 10 ? 10 : 11) * HOUR; }   // the hour of California
+    if (!day) { if (!title) continue; d = nearest(new Date(p + MSK).getUTCDate(), new Date(p + MSK).getUTCMonth(), p); if (d + c <= p) d += DAY; } else day.used = true;
+    found.push({ d: d + Math.floor(c / DAY) * DAY, c: c % DAY, k: "timed" });
+  }
+  for (const m of s.matchAll(new RegExp("ноч[а-яё]*[^.;]{0,30}?(?:с\\s+\\d{1,2}(?:\\s+[а-яё]+)?\\s+)?(?<![а-яё])на\\s+(\\d{1,2})\\s+(" + NAME + "|числ)|утр[а-яё]*\\s+(\\d{1,2})\\s+(" + NAME + ")", "gi"))) {
+    const d = nearest(+(m[1] ?? m[3]), monthOf(m[2] ?? m[4]), p); days.forEach(x => { if (x.d === d) x.used = true; }); found.push({ d, c: null, k: "night" });
+  }
+  for (const x of days) if (!x.used) { if (/^[^.;]{0,20}(времени США|американск|тихоокеан)/i.test(s.slice(x.to))) found.push({ d: x.d, c: null, k: "us" }); else if (title) found.push({ d: x.d, c: null, k: "date" }); }
+  return found;
+};
+const eventsOf = n => {
+  const p = n.changed ?? n.at, lines = sentences(n.text ?? ""), found = [];
+  lines.forEach((s, i) => { if (ON.test(s)) { const came = CAME.test(s) || (CAME.test(lines[i + 1] ?? "") && !/предыдущ|перв|втор|трет/i.test(lines[i + 1])); found.push(...eventsIn(s, p, false).map(e => ({ ...e, done: came && e.d + (e.c ?? 0) <= p }))); } });
+  if (!found.length) found.push(...eventsIn(n.title, n.at, true).map(e => ({ ...e, done: DONE.test(n.title) && e.d + (e.c ?? 0) <= n.at })));
+  return found.slice(0, 6).map(e => ({ ...e, p }));
+};
+const isOpen = text => sentences(text ?? "").some(s => /сброс|ресет/i.test(s) && /неизвестн|не планиру/i.test(s) && !/врем|час/i.test(s));   // "whether there will be another one is not known"
+
+const wait = ms => (ms < HOUR / 2 ? "вот-вот" : ms < 1.5 * HOUR ? "через час" : ms < 36 * HOUR ? "через " + Math.round(ms / HOUR) + " ч" : "через " + plural(Math.round(ms / DAY), "день", "дня", "дней"));
 
 // What each size says: the promised reset, else the one to expect while they are daily, else the last one.
 const facts = ctx => {
-  const now = ctx.now, zone = ctx.timeZone, all = ctx.state.items.map(n => ({ ...n, day: dayOf(n.at, zone) })), news = all.filter(n => n.reset && n.at <= now), events = news.map(eventOf).filter(Boolean);
-  const day = e => dateOf(dayOf(e.at, zone)), hour = e => (e.timed ? "≈ " + formatOf(LANG, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date(e.at)) : null);
-  const best = (list, sign) => list.sort((a, b) => sign * (a.end - b.end) || b.timed - a.timed || b.n.direct - a.n.direct)[0];
-  const last = best(events.filter(e => e.end <= now), -1), next = best(events.filter(e => e.end > now), 1), daily = news.find(n => DAILY.test(n.title) && now - n.at < 3 * DAY), known = best(events.filter(e => e.timed && now - e.at < 7 * DAY), -1);
-  const before = last ? { value: day(last), hour: hour(last) } : null, say = (label, e, before) => ({ all, label, value: day(e), hour: hour(e), sub: "час не назван", before, url: e.n.url, at: e.end });
-  if (next) return say("Сброс обещан", next, before);
-  if (daily && known) { const at = known.at + Math.ceil((now + 1 - known.at) / DAY) * DAY; return say("Ждём сброс", { n: daily, timed: true, at, end: at }, before); }
+  const now = ctx.now, zone = ctx.timeZone, all = ctx.state.items.map(n => ({ ...n, day: dayOf(n.at, zone) })), news = all.filter(n => n.reset && n.at <= now);
+  const named = news.flatMap(n => (n.ev ?? []).map(e => ({ ...e, n }))), usual = named.filter(e => e.k === "timed" && now - e.d < 14 * DAY).sort((a, b) => b.d + b.c - a.d - a.c)[0]?.c ?? null;
+  // With no hour in the news the usual one stands in. A day by the clock of the US ends at 11:00 in Moscow. So does a bare date whose usual hour had passed when it was written.
+  const place = e => {
+    if (e.k === "timed") return { ...e, at: e.d + e.c, end: e.d + e.c, hour: true };
+    if (usual === null) { const [at, end] = { night: [3, 9], us: [15, 35], date: [12, 24] }[e.k]; return { ...e, at: e.d + at * HOUR, end: e.d + end * HOUR }; }
+    let at = e.d + usual;
+    if (e.k === "us" && usual < 11 * HOUR) at += DAY;
+    if (e.k === "night" && usual >= 12 * HOUR) at -= DAY;
+    if (e.k === "date" && !e.done && at <= e.p) at += DAY;
+    return { ...e, at, end: at, hour: true, usual: true };
+  };
+  // News on the same reset, less than 12 hours apart, is 1 reset. The most exact one names it, any of them can say that it has come.
+  const slots = [], rank = e => ["timed", "night", "us", "date"].indexOf(e.k);
+  for (const e of named.map(place).sort((a, b) => a.at - b.at)) { const slot = slots[slots.length - 1]; if (slot && e.at - slot.from < 12 * HOUR) slot.of.push(e); else slots.push({ from: e.at, of: [e] }); }
+  const resets = slots.map(({ of }) => ({ ...of.sort((a, b) => rank(a) - rank(b) || b.n.direct - a.n.direct || b.p - a.p)[0], done: of.some(e => e.done) }));
+  for (const n of news.filter(n => DONE.test(n.title))) { const it = resets.filter(e => e.at <= n.at + HOUR && n.at - e.at < 36 * HOUR).sort((a, b) => b.at - a.at)[0]; if (it) it.done = true; else resets.push({ n, at: n.at, end: n.at, done: true }); }
+  resets.sort((a, b) => a.end - b.end);
+  const last = resets.filter(e => e.end <= now).pop(), next = resets.find(e => e.end > now), daily = news.find(n => n.daily && now - n.at < 3 * DAY);
+  const value = e => dateOf(dayOf(e.at, zone)), hour = e => (e.hour ? "≈ " + formatOf(LANG, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date(e.at)) : null);
+  const past = last && !last.usual ? hour(last) : null, before = last ? { value: value(last), hour: past, done: last.done } : null;   // the usual hour is a guess for what comes, no fact on what was
+  const coming = (label, e) => { const left = dayOf(e.at, zone) - dayOf(now, zone), soon = e.hour ? wait(e.at - now) : left <= 0 ? "сегодня" : left === 1 ? "завтра" : "через " + plural(left, "день", "дня", "дней");
+    return { all, label, value: value(e), hour: hour(e), usual: !!e.usual, sub: "час не назван", notes: e.usual ? [soon + " · обычное время", soon] : [soon], before, url: e.n.url, at: e.end }; };
+  if (next) return coming("Сброс обещан", next);
+  if (daily && usual !== null && !news.some(n => n.open && n.at >= daily.at)) { const first = nearest(new Date(now + MSK).getUTCDate(), new Date(now + MSK).getUTCMonth(), now) + usual; const at = first > now ? first : first + DAY; return coming("Ждём сброс", { n: daily, at, end: at, hour: true, usual: true }); }
   const fresh = news[0];
-  if (fresh && now - fresh.at < 2 * DAY && (!last || fresh.at > last.end) && !eventOf(fresh)) return { all, label: "Сброс обещан", value: daily ? "Ежедневно" : "Скоро", hour: null, sub: "час не назван", before, url: fresh.url };
-  if (last) return { ...say("Сброс был", last, null), at: null };
-  return { all, label: "Сброс ChatGPT", value: ctx.state.loaded ? "Не обещан" : "Загрузка", hour: null, sub: ctx.state.loaded ? "за 30 дней" : "новостей", before: null, url: all[0]?.url };
+  if (fresh && now - fresh.at < 2 * DAY && (!last || fresh.at > last.end) && !fresh.ev?.length && !fresh.open && !DONE.test(fresh.title)) return { all, label: "Сброс обещан", value: fresh.daily ? "Ежедневно" : "Скоро", hour: null, sub: "час не назван", notes: [], before, url: fresh.url };
+  if (last) return { all, label: last.done ? "Сброс прошёл" : "Был обещан", value: value(last), hour: past, sub: "час не назван", notes: ["новый не обещан", "нового нет"], before: null, url: last.n.url };
+  return { all, label: "Сброс ChatGPT", value: ctx.state.loaded ? "Не обещан" : "Загрузка", hour: null, sub: ctx.state.loaded ? "за 30 дней" : "новостей", notes: [], before: null, url: all[0]?.url };
 };
 
 widget = {
   initialState: { items: [], loaded: 0 }, refreshMinutes: 30, leftOut: { small: ["refresh"], tall: ["refresh"], wide: ["refresh"] },
   async load(ctx) {
-    let got;
-    try { got = await fromNews(); } catch (e) { got = await fromBackup(); }
+    const [google, papers] = await Promise.all([fromNews().catch(e => null), fromPapers()]), own = new Set(papers.map(n => plainKey(n.title)));
+    const got = [...papers, ...(google ?? (papers.length ? [] : await fromBackup())).filter(n => !own.has(plainKey(n.title)))];
     const seen = new Set();
     const items = got.filter(n => n.title && n.at > ctx.now - 30 * DAY && ABOUT.test(n.title) && LIMITS.test(n.title))
-      .sort((a, b) => b.at - a.at).filter(n => { const key = n.title.toLowerCase(); return !seen.has(key) && seen.add(key); })
-      .slice(0, 40).map(n => ({ ...n, title: n.title.slice(0, 200), site: n.site.slice(0, 40), reset: RESET.test(n.title) }))
-      .filter((n, i, all) => n.title.length <= 90 || !all.some(o => o.title.length <= 90 && o.reset === n.reset && dayOf(o.at, ctx.timeZone) === dayOf(n.at, ctx.timeZone)));   // a very long headline goes if a short one says the same that day
+      .sort((a, b) => b.at - a.at).filter(n => { const key = plainKey(n.title); return !seen.has(key) && seen.add(key); })
+      .map(n => ({ ...n, title: n.title.slice(0, 200), site: n.site.slice(0, 40), reset: RESET.test(n.title) }))
+      .filter((n, i, all) => n.text || n.title.length <= 90 || !all.some(o => o.title.length <= 90 && o.reset === n.reset && dayOf(o.at, ctx.timeZone) === dayOf(n.at, ctx.timeZone)))   // a very long headline goes if a short one says the same that day
+      .slice(0, 24).map(({ text, changed, ...n }) => (n.reset ? { ...n, ev: eventsOf({ ...n, text, changed }), daily: DAILY.test(n.title + " " + (text ?? "")), open: isOpen(text) } : n));
     const known = Object.fromEntries(ctx.state.items.filter(n => n.direct).map(n => [plainKey(n.title), n.url])), had = new Set(ctx.state.items.map(n => n.title));
     if (items.some(n => !n.url) && (items.some(n => !had.has(n.title)) || ctx.now - (ctx.state.linksAt ?? 0) > 3 * HOUR)) { Object.assign(known, await directLinks()); ctx.state.linksAt = ctx.now; }
     ctx.state.items = items.map(({ home, ...n }) => { const url = n.url ?? known[plainKey(n.title)]; return { ...n, direct: !!url, url: url ?? searchOf({ ...n, home }) }; });
     ctx.state.loaded = ctx.now;
   },
-  timeline(ctx) { const next = facts(ctx).at, turns = next ? [0, 1, 2].map(i => ({ at: next + i * DAY + 60000, state: {} })) : [];
-    return [...midnights(ctx.now), ...turns].filter(e => e.at > ctx.now).sort((a, b) => a.at - b.at).filter((e, i, all) => !i || e.at > all[i - 1].at).slice(0, 4); },
+  timeline(ctx) {   // each hour of the wait, the moment itself, the next midnight
+    const f = facts(ctx), hours = f.at && f.hour ? Array.from({ length: 36 }, (_, k) => ({ at: f.at - (k + 0.5) * HOUR + 1000, state: {} })).filter(e => e.at > ctx.now).slice(-4) : [];
+    return [...hours, ...midnights(ctx.now, 1), ...(f.at ? [{ at: f.at + 60000, state: {} }] : [])].filter(e => e.at > ctx.now).sort((a, b) => a.at - b.at).filter((e, i, all) => !i || e.at > all[i - 1].at);
+  },
   actions: { async refresh(ctx) { await widget.load(ctx); } },
   lockScreen: {
     circular: ctx => { const f = facts(ctx), dated = /\d/.test(f.value), [a, b] = dated ? f.value.split(" ") : ["Сброс", f.value === "Скоро" ? "скоро" : ctx.state.loaded && !f.url ? "нет" : null];
@@ -127,10 +189,11 @@ widget = {
     // The hour stands out in amber. With none, the words say so.
     const time = room => (f.hour ? say(f.hour, 20, Bold, K.accent) : say(room < 110 ? "без часа" : f.sub, 13, Normal, K.soft));
     const label = say(f.label, 13, SemiBold, K.soft);
-    const was = f.before ? "был " + f.before.value : "ChatGPT, Codex";
+    const was = f.before ? (f.before.done ? "прошёл " : "обещали ") + f.before.value : null;
     // The headlines, each a link and each whole. The mark of a row on a reset is amber.
     // Rows are as high as their titles need. Each screen of the list ends on a whole row: its rows share the spare room.
     const long = text => [...text].reduce((a, c) => a + (/[A-ZА-ЯЁШЩЖМЮ%@]/.test(c) ? 0.72 : /[шщжмюыфmw]/.test(c) ? 0.8 : /[ .,:;()ilj|«»-]/.test(c) ? 0.36 : 0.57), 0) * 13 * ctx.fontScale;
+    const note = (room, size = 13) => { const t = f.notes.find(t => long(t) * size / 13 <= room) ?? f.notes[f.notes.length - 1]; return t ? say(t, long(t) * size / 13 <= room ? size : 13, size > 13 ? SemiBold : Normal, K.ink) : null; };   // how long it is until then
     const list = (room, first) => {
       const beside = wide, mark = !beside && w >= 200, tw = w - (beside ? 46 : mark ? 16 : 0), pages = [];
       const need = n => { let lines = 1, x = 0; for (const word of n.title.split(/\s+/)) { const c = long(word); if (c > tw) return Infinity; if (x + c > tw) { lines++; x = 0; } x += c + 5 * ctx.fontScale; } return beside ? Math.max(2, lines) * 17 * ctx.fontScale + 8 : (lines * 17 + 20) * ctx.fontScale + 8; };
@@ -148,19 +211,21 @@ widget = {
     const open = f.url ? M.fillMaxSize().clickable(openUrl(f.url)) : M.fillMaxSize(), gap = { verticalArrangement: Arrangement.spacedBy(4) };   // the day opens the news that names it
     let body;
     if (flat || (wide && (H < 190 || w < 290))) body = Row(open.padding(E), { verticalAlignment: mid, horizontalArrangement: Arrangement.spacedBy(16) },
-      Column(M.weight(1), gap, label, big(w * 0.5, 34)), Column(M.width(w * 0.42), gap, time(w * 0.42), say(w * 0.42 < 110 ? "ChatGPT" : was, 13, Normal, K.soft)));
-    else if (small) body = Column(M.padding(E), list(H - 2 * E, Column((f.url ? M.fillMaxWidth().fillParentMaxHeight(1).clickable(openUrl(f.url)) : M.fillMaxWidth().fillParentMaxHeight(1)),
-      label, Spacer(M.height(4)), big(w, 34), Spacer(M.height(4)), time(w), Spacer(M.weight(1)), Column(gap, f.before ? say(w < 118 ? was : "прошлый " + f.before.value, 13, Normal, K.soft) : null, say(w < 118 ? "ChatGPT" : "Лимиты ChatGPT", 13, Normal, K.soft)))));
+      Column(M.weight(1), gap, label, big(w * 0.5, 34)), Column(M.width(w * 0.42), gap, time(w * 0.42), H >= 130 ? note(w * 0.42, 17) : null, say("ChatGPT", 13, Normal, K.soft)));
+    else if (small) { const roomy = H - 2 * E >= 150 * ctx.fontScale, extra = f.usual ? "обычное время" : was;
+      body = Column(M.padding(E), list(H - 2 * E, Column((f.url ? M.fillMaxWidth().fillParentMaxHeight(1).clickable(openUrl(f.url)) : M.fillMaxWidth().fillParentMaxHeight(1)),
+        label, Spacer(M.height(4)), big(w, H < 190 ? 28 : 34), Spacer(M.height(4)), time(w), Spacer(M.height(4)), note(w, H < 190 ? 13 : 17), Spacer(M.weight(1)), Column(gap, roomy && w >= 118 && extra ? say(extra, 13, Normal, K.soft) : null, say(w < 118 ? "ChatGPT" : "Лимиты ChatGPT", 13, Normal, K.soft))))); }
     else if (wide) body = Column(M.padding(E),
-      Row(M.fillMaxWidth(), { verticalAlignment: mid, horizontalArrangement: Arrangement.spacedBy(12) }, big(w * 0.4, 28), time(w),
-        Column(M.weight(1), { ...gap, horizontalAlignment: Alignment.End }, label, say(was, 13, Normal, K.soft)), refresh),
-      Spacer(M.height(8)), list(H - 2 * E - 44));
-    else { const roomy = w > 200;
-      const head = roomy ? Column(gap, Row(M.fillMaxWidth(), { verticalAlignment: mid }, say(f.label + (w > 300 ? " · лимиты ChatGPT" : ""), 13, SemiBold, K.soft, M.weight(1)), refresh), Row({ verticalAlignment: mid, horizontalArrangement: Arrangement.spacedBy(12) }, big(w * 0.55, 34), time(w)))
-        : Column(gap, label, big(w, 34), time(w));
-      const past = f.before && (roomy || H >= 480) ? Row(M.fillMaxWidth().padding({ top: 10 }).background(K.box, RoundedCornerShape(16)).padding({ horizontal: 12, vertical: 10 }), { horizontalArrangement: Arrangement.SpaceBetween },
-        say(roomy ? "Прошлый сброс" : was, 13, Normal, K.soft), roomy ? say(f.before.value + (f.before.hour ? ", " + f.before.hour.slice(2) : ""), 13, SemiBold, K.ink) : null) : null;
-      body = Column(M.padding(E), head, past, Spacer(M.height(8)), list(H - 2 * E - ((roomy ? 66 : 90) + (past ? 17 : 0)) * ctx.fontScale - (past ? 30 : 0) - 8)); }
+      Row(M.fillMaxWidth(), { verticalAlignment: mid, horizontalArrangement: Arrangement.spacedBy(12) }, big(w * 0.4, 28), f.usual ? Column(gap, time(w), say("обычно", 17, Normal, K.soft)) : time(w),
+        Column(M.weight(1), { ...gap, horizontalAlignment: Alignment.End }, label, note(90)), refresh),
+      Spacer(M.height(8)), list(H - 2 * E - (f.usual ? 56 : 44)));
+    else { const roomy = w > 200, side = w > 300 && f.hour;
+      const head = roomy ? Column(gap, Row(M.fillMaxWidth(), { verticalAlignment: mid }, say(f.label + (w > 300 ? " · ChatGPT" : ""), 13, SemiBold, K.soft, M.weight(1)), refresh),
+          Row({ verticalAlignment: mid, horizontalArrangement: Arrangement.spacedBy(12) }, big(w * 0.55, 34), time(w), side ? Column(gap, note(100), f.usual ? say("обычное время", 13, Normal, K.soft) : null) : null), side ? null : note(w))
+        : Column(gap, label, big(w, 34), time(w), note(w, 17), f.usual ? say(w < 130 * ctx.fontScale ? "обычно" : "обычное время", 17, Normal, K.soft) : null);
+      const past = f.before && (roomy || (H >= 480 && w >= 130)) ? Row(M.fillMaxWidth().padding({ top: 10 }).background(K.box, RoundedCornerShape(16)).padding({ horizontal: 12, vertical: 10 }), { horizontalArrangement: Arrangement.SpaceBetween },
+        say(w > 300 ? (f.before.done ? "Прошлый сброс прошёл" : "Прошлый был обещан") : roomy ? (f.before.done ? "Прошёл" : "Обещали") : was, 13, Normal, K.soft), roomy ? say(f.before.value + (f.before.hour ? ", " + f.before.hour.slice(2) : ""), 13, SemiBold, K.ink) : null) : null;
+      body = Column(M.padding(E), head, past, Spacer(M.height(8)), list(H - 2 * E - ((roomy ? 66 : 90) + (side || !f.notes.length ? 0 : roomy ? 20 : f.usual ? 50 : 25) + (past ? 17 : 0)) * ctx.fontScale - (past ? 30 : 0) - 8)); }
     return Surface({ color: K.ground, contentColor: K.ink }, body);
   },
 };
