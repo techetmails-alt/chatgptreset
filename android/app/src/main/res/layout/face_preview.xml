@@ -3,7 +3,8 @@
     <TextView style="@style/Words.Label" android:text="Сброс обещан · ChatGPT" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:gravity="center_vertical">
         <TextView style="@style/Words.Hero" android:layout_marginEnd="12dp" android:text="30 дек." />
-        <TextView style="@style/Words.Hour" android:text="≈ 03:00" />
+        <TextView style="@style/Words.Hour" android:background="@drawable/plate" android:text="≈ 03:00" />
     </LinearLayout>
     <TextView style="@style/Words" android:layout_marginTop="6dp" android:text="через 13,5 ч" />
+    <TextView style="@style/Words.Strong" android:layout_width="match_parent" android:layout_marginTop="12dp" android:background="@drawable/plate" android:gravity="center" android:paddingTop="8dp" android:paddingBottom="8dp" android:text="@string/tibo" />
 </LinearLayout>

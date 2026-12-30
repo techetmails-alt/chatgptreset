@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/ground" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/ground" />
+
+    <LinearLayout android:id="@+id/head" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="10dp" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/label" style="@style/Words.Label" />
+            <TextView android:id="@+id/value" style="@style/Words.Hero" android:layout_marginTop="4dp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:minWidth="100dp">
+            <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+                <ImageView android:id="@+id/plate" android:layout_width="0dp" android:layout_height="0dp" android:layout_alignStart="@+id/hour" android:layout_alignTop="@+id/hour" android:layout_alignEnd="@+id/hour" android:layout_alignBottom="@+id/hour" android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/plate" />
+                <TextView android:id="@+id/hour" style="@style/Words.Hour" />
+            </RelativeLayout>
+            <TextView android:id="@+id/sub" style="@style/Words.Soft" />
+            <TextView android:id="@+id/wait" style="@style/Words" android:layout_marginTop="4dp" />
+            <TextView android:id="@+id/usual" style="@style/Words.Soft" android:layout_marginTop="4dp" android:text="@string/usual" />
+            <include layout="@layout/tibo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

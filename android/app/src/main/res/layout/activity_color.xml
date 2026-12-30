@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The page itself wears the colors that are being picked. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/page" android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true">
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+            <TextView style="@style/Words.Label" android:tag="soft" android:text="@string/sample_label" android:textSize="15sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:gravity="center_vertical">
+                <TextView style="@style/Words.Hero" android:layout_marginEnd="12dp" android:tag="ink" android:text="@string/sample_day" />
+                <TextView style="@style/Words.Hour" android:background="@drawable/plate" android:tag="accent" android:text="@string/sample_hour" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:background="@drawable/box" android:padding="14dp" android:tag="box">
+                <TextView style="@style/Words.Soft" android:layout_width="0dp" android:layout_weight="1" android:tag="soft" android:text="@string/sample_past" />
+                <TextView style="@style/Words.Strong" android:tag="ink" android:text="@string/sample_past_day" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp">
+                <Button android:id="@+id/ground" style="@style/Press.Half" android:layout_marginEnd="8dp" android:text="@string/ground" />
+                <Button android:id="@+id/plate" style="@style/Press.Half" android:text="@string/plates" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/samples" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:orientation="vertical" />
+            <TextView style="@style/Words.Soft" android:layout_marginTop="16dp" android:tag="soft" android:text="@string/hue" />
+            <SeekBar android:id="@+id/hue" style="@style/Slide" android:contentDescription="@string/hue" android:max="360" />
+            <TextView style="@style/Words.Soft" android:layout_marginTop="8dp" android:tag="soft" android:text="@string/full" />
+            <SeekBar android:id="@+id/full" style="@style/Slide" android:contentDescription="@string/full" android:max="100" />
+            <TextView style="@style/Words.Soft" android:layout_marginTop="8dp" android:tag="soft" android:text="@string/bright" />
+            <SeekBar android:id="@+id/bright" style="@style/Slide" android:contentDescription="@string/bright" android:max="100" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:background="@drawable/box" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="14dp" android:tag="box">
+                <TextView style="@style/Words.Soft" android:layout_width="0dp" android:layout_weight="1" android:labelFor="@+id/code" android:tag="soft" android:text="@string/code" />
+                <EditText android:id="@+id/code" android:layout_width="120dp" android:layout_height="48dp" android:background="@null" android:digits="#0123456789abcdefABCDEF" android:gravity="center_vertical|end" android:imeOptions="actionDone" android:importantForAutofill="no" android:inputType="textCapCharacters|textNoSuggestions" android:maxLength="7" android:tag="ink" android:textSize="15sp" />
+            </LinearLayout>
+            <Button android:id="@+id/done" style="@style/Press" android:layout_marginTop="16dp" android:tag="accent" android:text="@string/done" />
+            <Button android:id="@+id/reset" style="@style/Press" android:layout_marginTop="8dp" android:tag="box" android:text="@string/reset_colors" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

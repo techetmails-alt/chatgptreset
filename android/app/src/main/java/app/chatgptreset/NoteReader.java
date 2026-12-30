@@ -30,7 +30,9 @@ final class NoteReader {
     private static final String NAME = String.join("|", MONTHS);
     private static final String[] HOUR_STEMS = {"двенадцат", "одиннадцат", "десят", "девят", "вос", "сем", "шест", "пят", "четыр", "тр", "дв"};
 
-    static final Pattern DONE = re("сбросила|обнулила|восстановила|обнуляет|обнуляют");
+    private static final Pattern RUSSIAN = re("[а-яё]"), RESET = re("сброс|сбрас|обнул|восстанов|reset");
+    private static final Pattern DONE = re("сбросил[аи]|обнулил[аи]|восстановил[аи]|обнуляет|обнуляют|сброшены|обнулены");
+    private static final Pattern LAST = re("пока последн|последн[а-яё]+ (на|в) (ближайш|эт|праздн|год)|(станет|будет|стал|назвал[аи]?) ([а-яё]+ ){0,3}последним|больше сбросов (не|пока)");
     private static final Pattern CAME = re("состоял|случил|заверш|прош[её]л|сбросила|обнулила|восстановила|о восстановлении|восстановлен");
     private static final Pattern DAILY = re("ежедневн|кажд(ый|ые) (день|сутки)");
     private static final Pattern ON = re("сброс|сбрас|ресет|обнул|восстан|лимит|квот|обновлени|раскат|произойд|состоя");
@@ -45,25 +47,106 @@ final class NoteReader {
     private static final Pattern BY_US = re("^[^.;]{0,20}(времени США|американск|тихоокеан)");
     private static final Pattern OPEN_A = re("сброс|ресет"), OPEN_B = re("неизвестн|не планиру"), OPEN_NOT = re("врем|час");
 
+    // English headlines: "by 7 P.M. ET on Dec. 26", "before December 12, 12:00 UTC+8", "tomorrow", "the last for now".
+    private static final List<String> EN_MONTHS = Arrays.asList("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec");
+    private static final String EN_NAME = String.join("|", EN_MONTHS);
+    private static final Pattern EN_RESET = re("\\bresets?\\b"), WHO = re("\\b(chatgpt|codex|openai|gpt|tibo|(th)?sottiaux)\\b"), TOMORROW = re("\\btomorrow\\b"), EN_DAILY = re("\\b(daily|every day|each day)\\b");
+    private static final Pattern GUIDE = re("\\b(how|why|when do|what|guide|explained|settings|math|pricing|password)\\b|\\?");
+    private static final Pattern EN_DATE = re("(?<!\\w)(by |before |until )?(?:(" + EN_NAME + ")[a-z]*\\.?\\s+(\\d{1,2})(?![\\d:])|(\\d{1,2})\\s+(" + EN_NAME + ")[a-z]*(?!\\w))");
+    private static final Pattern PLAN = re("\\b(to|will|may|might|could)\\s+(\\w+\\s+){0,2}reset\\b|\\b(plan|schedule|announce|promise|tease|prepare|confirm)(s|d|ed)?\\b.*\\bresets?\\b"
+            + "|\\bresets?\\b.*\\b(coming|tomorrow|soon|scheduled|planned|(by|before)\\s+(\\d|" + EN_NAME + "))|\\b(another|new|second|third|fourth|fifth|next)\\s+(\\w+\\s+){0,2}reset\\b");
+    private static final Pattern EN_CAME = re("\\b(have|has|had|were|was|been|are)\\s+(just\\s+|now\\s+)?reset\\b|\\bopenai(\\s+(codex|team|lead))*\\s+(just\\s+|again\\s+|quietly\\s+)?resets?\\b|\\b(limits?|quotas?)\\s+(just\\s+)?reset\\b");
+    private static final Pattern EN_LAST = re("\\b(last|final)\\s+(one\\s+|reset\\s+)?(for now|of the (year|holidays?|season))\\b|\\b(the|its)\\s+(last|final)\\s+(holiday\\s+|usage\\s+|limits?\\s+)?(one|reset)\\b|\\bno (more|further) resets\\b");
+    private static final Pattern EN_CLOCK = re("(?<![\\d:])(\\d{1,2})(?::(\\d{2}))?\\s*(?:([ap])\\.?m\\.?)?\\s*\\(?(UTC|GMT|E[SD]?T|Eastern|P[SD]?T|Pacific|C[SD]T|CET|Beijing|MSK|Moscow)\\b([+-]\\d{1,2})?");
+
     private NoteReader() { }
+
+    /** Fills in what a note says on resets, by its language. */
+    static void fill(Item n) {
+        n.events = new ArrayList<>();
+        n.en = !RUSSIAN.matcher(n.title).find();
+        if (n.en) {
+            fillEnglish(n);
+            return;
+        }
+        n.reset = RESET.matcher(n.title).find();
+        if (!n.reset) return;
+        String said = n.title + " " + n.text;
+        n.done = DONE.matcher(n.title).find();
+        n.soon = !n.done;
+        n.last = LAST.matcher(said).find();
+        n.daily = DAILY.matcher(said).find();
+        n.open = saysOpen(n.text);
+        n.events = read(n);
+    }
+
+    private static void fillEnglish(Item n) {
+        boolean ours = false, plan = false, came = false;
+        if (!GUIDE.matcher(n.title).find()) for (String part : n.title.split("[;:,]\\s+")) {
+            if (!EN_RESET.matcher(part).find()) continue;
+            boolean planned = PLAN.matcher(part).find();
+            ours |= WHO.matcher(part).find();
+            plan |= planned;
+            came |= !planned && EN_CAME.matcher(part).find();
+        }
+        Event event = ours ? englishEvent(n) : null;
+        n.done = ours && came && !(event != null && !plan && event.day > n.at);
+        n.last = ours && EN_LAST.matcher(n.title).find();
+        n.soon = ours && (plan || event != null && !n.done);
+        n.daily = n.soon && plan && EN_DAILY.matcher(n.title).find();
+        n.reset = n.soon || n.done || n.last;
+        if (event == null || !n.soon) return;
+        event.written = n.at;
+        n.events.add(event);
+    }
+
+    private static Event englishEvent(Item n) {
+        Matcher date = EN_DATE.matcher(n.title), c = EN_CLOCK.matcher(n.title);
+        long today = Math.floorDiv(n.at - 8 * HOUR, DAY) * DAY - MSK; // the day in California
+        Long day = null;
+        boolean dated = date.find();
+        if (dated) {
+            boolean first = date.group(2) != null; // "Dec. 26", else "26 Dec"
+            day = nearest(Integer.parseInt(date.group(first ? 3 : 4)), EN_MONTHS.indexOf(date.group(first ? 2 : 5).toLowerCase(Locale.ROOT)), n.at);
+        } else if (TOMORROW.matcher(n.title).find()) day = today + DAY;
+        if (c.find() && Integer.parseInt(c.group(1)) < 24) {
+            int hour = Integer.parseInt(c.group(1)), month = utc(n.at).getMonthValue();
+            if (c.group(3) != null) hour = hour % 12 + (c.group(3).equalsIgnoreCase("p") ? 12 : 0);
+            long clock = (hour - offset(c.group(4).toLowerCase(Locale.ROOT), month > 3 && month < 11) - (c.group(5) == null ? 0 : Integer.parseInt(c.group(5)))) * HOUR
+                    + (c.group(2) == null ? 0 : Integer.parseInt(c.group(2))) * 60000L;
+            long at = (day == null ? today : day) + MSK + clock;
+            if (day == null && at <= n.at) at += DAY;
+            return new Event(moscowDay(at), at - moscowDay(at), Kind.TIMED);
+        }
+        return day == null ? null : new Event(day, -1, dated && date.group(1) != null ? Kind.DATE : Kind.US);
+    }
+
+    /** Hours ahead of UTC. */
+    private static int offset(String zone, boolean summer) {
+        if (zone.equals("cet")) return summer ? 2 : 1;
+        switch (zone.charAt(0)) {
+            case 'e': return summer ? -4 : -5;
+            case 'c': return summer ? -5 : -6;
+            case 'p': return summer ? -7 : -8;
+            case 'b': return 8;
+            case 'm': return 3;
+            default: return 0;
+        }
+    }
 
     static Pattern re(String words) {
         return Pattern.compile(words, CASE_INSENSITIVE | UNICODE_CASE);
     }
 
-    static boolean saysDaily(String text) {
-        return DAILY.matcher(text).find();
-    }
-
     /** "Whether there will be another one is not known." */
-    static boolean saysOpen(String text) {
+    private static boolean saysOpen(String text) {
         for (String s : sentences(text))
             if (OPEN_A.matcher(s).find() && OPEN_B.matcher(s).find() && !OPEN_NOT.matcher(s).find()) return true;
         return false;
     }
 
     /** All resets of a note: from its text, or from the headline if the text names none. */
-    static List<Event> read(Item n) {
+    private static List<Event> read(Item n) {
         long written = n.changed > 0 ? n.changed : n.at;
         List<String> lines = sentences(n.text);
         List<Event> found = new ArrayList<>();

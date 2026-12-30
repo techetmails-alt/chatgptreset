@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/head"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/ground"
-    android:gravity="center_vertical"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="12dp">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/ground" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/ground" />
 
-    <TextView android:id="@+id/label" style="@style/Words.Label" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingEnd="12dp">
+        <LinearLayout android:id="@+id/head" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center_vertical" android:orientation="vertical" android:paddingStart="16dp">
+            <TextView android:id="@+id/label" style="@style/Words.Label" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center_vertical">
+                <TextView android:id="@+id/value" style="@style/Words.Hero" android:layout_marginEnd="8dp" />
+                <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+                    <ImageView android:id="@+id/plate" android:layout_width="0dp" android:layout_height="0dp" android:layout_alignStart="@+id/hour" android:layout_alignTop="@+id/hour" android:layout_alignEnd="@+id/hour" android:layout_alignBottom="@+id/hour" android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/plate" />
+                    <TextView android:id="@+id/hour" style="@style/Words.Hour" android:paddingStart="6dp" android:paddingTop="2dp" android:paddingEnd="6dp" android:paddingBottom="2dp" android:textSize="15sp" />
+                </RelativeLayout>
+            </LinearLayout>
 
-    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center_vertical">
-        <TextView android:id="@+id/value" style="@style/Words.Hero" android:layout_marginEnd="8dp" />
-        <TextView android:id="@+id/hour" style="@style/Words.Hour" android:paddingStart="6dp" android:paddingTop="2dp" android:paddingEnd="6dp" android:paddingBottom="2dp" android:textSize="15sp" />
+            <TextView android:id="@+id/wait" style="@style/Words" android:layout_marginTop="4dp" />
+        </LinearLayout>
+        <include layout="@layout/tibo" android:layout_width="wrap_content" android:layout_height="wrap_content" />
     </LinearLayout>
-
-    <TextView android:id="@+id/wait" style="@style/Words" android:layout_marginTop="4dp" />
-</LinearLayout>
+</FrameLayout>

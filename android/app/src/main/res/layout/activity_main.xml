@@ -1,23 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/ground" android:fitsSystemWindows="true">
+<!-- The tags name the color that Painter gives a view. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/page" android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true">
     <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
             <LinearLayout android:id="@+id/head" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:id="@+id/label" style="@style/Words.Label" android:textSize="15sp" />
+                <TextView android:id="@+id/label" style="@style/Words.Label" android:tag="soft" android:textSize="15sp" />
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:gravity="center_vertical">
-                    <TextView android:id="@+id/value" style="@style/Words.Hero" android:layout_marginEnd="12dp" />
-                    <TextView android:id="@+id/hour" style="@style/Words.Hour" />
+                    <TextView android:id="@+id/value" style="@style/Words.Hero" android:layout_marginEnd="12dp" android:tag="ink" />
+                    <TextView android:id="@+id/hour" style="@style/Words.Hour" android:background="@drawable/plate" android:tag="accent" />
                 </LinearLayout>
-                <TextView android:id="@+id/below" style="@style/Words" android:layout_marginTop="8dp" android:maxLines="3" android:textSize="15sp" />
+                <TextView android:id="@+id/below" style="@style/Words" android:layout_marginTop="8dp" android:maxLines="3" android:tag="ink" android:textSize="15sp" />
             </LinearLayout>
-            <LinearLayout android:id="@+id/past" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:background="@drawable/box" android:padding="14dp">
-                <TextView android:id="@+id/past_label" style="@style/Words.Soft" android:layout_width="0dp" android:layout_weight="1" />
-                <TextView android:id="@+id/past_value" style="@style/Words.Strong" />
+            <LinearLayout android:id="@+id/past" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:background="@drawable/box" android:padding="14dp" android:tag="box">
+                <TextView android:id="@+id/past_label" style="@style/Words.Soft" android:layout_width="0dp" android:layout_weight="1" android:tag="soft" />
+                <TextView android:id="@+id/past_value" style="@style/Words.Strong" android:tag="ink" />
             </LinearLayout>
-            <Button android:id="@+id/add" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:background="@drawable/button" android:minHeight="48dp" android:stateListAnimator="@null" android:text="@string/add" android:textAllCaps="false" android:textColor="@color/ink" android:textSize="15sp" />
-            <Button android:id="@+id/reload" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/button_soft" android:minHeight="48dp" android:stateListAnimator="@null" android:text="@string/refresh" android:textAllCaps="false" android:textColor="@color/ink" android:textSize="15sp" />
+            <Button android:id="@+id/update" style="@style/Press" android:layout_marginTop="16dp" android:tag="accent" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp">
+                <Button android:id="@+id/tibo" style="@style/Press.Half" android:layout_marginEnd="8dp" android:tag="accent" android:text="@string/tibo_out" />
+                <Button android:id="@+id/reload" style="@style/Press.Half" android:tag="box" android:text="@string/refresh" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
+                <Button android:id="@+id/add" style="@style/Press.Half" android:layout_marginEnd="8dp" android:tag="box" android:text="@string/add" />
+                <Button android:id="@+id/color" style="@style/Press.Half" android:tag="box" android:text="@string/color" />
+            </LinearLayout>
             <LinearLayout android:id="@+id/rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:orientation="vertical" />
-            <TextView style="@style/Words.Soft" android:layout_marginTop="16dp" android:lineSpacingExtra="3dp" android:maxLines="40" android:text="@string/about" />
+            <Button android:id="@+id/more" style="@style/Press" android:layout_marginTop="8dp" android:tag="box" android:text="@string/more" />
+            <TextView style="@style/Words.Title" android:layout_marginTop="24dp" android:tag="ink" android:text="@string/alerts" />
+            <TextView android:id="@+id/alerts_note" style="@style/Words.Soft" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" android:maxLines="8" android:tag="soft" android:text="@string/alerts_note" />
+            <Button android:id="@+id/allow" style="@style/Press" android:layout_marginTop="8dp" android:tag="accent" android:text="@string/allow" />
+            <LinearLayout android:id="@+id/switches" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="vertical" />
+            <TextView android:id="@+id/about" style="@style/Words.Soft" android:layout_marginTop="24dp" android:lineSpacingExtra="3dp" android:maxLines="60" android:tag="soft" />
         </LinearLayout>
     </ScrollView>
 </FrameLayout>

@@ -23,10 +23,8 @@ public class ForecastTest {
         n.text = text;
         n.url = "https://example.com/";
         n.at = time(at);
-        n.reset = n.direct = true;
-        n.events = NoteReader.read(n);
-        n.daily = NoteReader.saysDaily(title + " " + text);
-        n.open = NoteReader.saysOpen(text);
+        n.direct = true;
+        NoteReader.fill(n);
         return n;
     }
 
@@ -100,6 +98,77 @@ public class ForecastTest {
             assertEquals(f.label + f.value + f.wait, later.label + later.value + later.wait);
             if (f.at > now + NoteReader.HOUR) assertFalse(tick > now + NoteReader.HOUR / 2 + 1000);
             now = tick;
+        }
+    }
+
+    @Test
+    public void englishHeadlines() {
+        check(at("2026-12-26T08:00:00Z", MOSCOW, note("OpenAI Plans Second Usage Limit Reset by 7 P.M. ET on Dec. 26", "2026-12-26T00:59:00Z", "")), "Сброс обещан", "27 дек.", "≈ 03:00", "через 16 ч");
+        check(at("2026-12-11T10:00:00Z", MOSCOW, note("OpenAI announces the reset of GPT usage quotas before December 12, 12:00 UTC+8.", "2026-12-11T08:00:00Z", "")), "Сброс обещан", "12 дек.", "≈ 07:00", "через 18 ч");
+        check(at("2026-12-11T10:00:00Z", MOSCOW, note("When Do ChatGPT Limits Reset? 5-Hour, Weekly & Reset Types", "2026-12-11T08:00:00Z", "")), "Сброс ChatGPT", "Не обещан", null, "");
+        assertFalse(note("Claude Desktop Removes Scanner; ChatGPT Resets May Shift Weekly Quotas", "2026-12-11T08:00:00Z", "").done);
+    }
+
+    @Test
+    public void theLastOneForNow() {
+        Item last = note("ChatGPT limits reset again: OpenAI calls it the last for now", "2026-12-29T07:37:00Z", "");
+        Item done = note("OpenAI Resets Codex Usage Limits for Fifth Consecutive Day", "2026-12-30T03:56:00Z", "");
+        assertTrue(at("2026-12-29T13:00:00Z", MOSCOW, TIMED, NIGHT, last).last);
+        Forecast f = at("2026-12-30T07:00:00Z", MOSCOW, TIMED, NIGHT, last, done);
+        check(f, "Сброс прошёл", "30 дек.", null, "пока последний");
+        assertEquals(done.title, f.cameHeadline);
+        assertEquals("OpenAI ещё раз сбросит лимиты — 29 декабря", f.headline); // a tap opens the Russian note
+        assertFalse(at("2027-01-04T10:00:00Z", MOSCOW, NIGHT, last, done, note("OpenAI сбросит лимиты Codex 5 января в 03:00", "2027-01-04T09:00:00Z", "")).last);
+    }
+
+    @Test
+    public void adviceIsNoNews() throws Exception {
+        List<Item> items = Newsroom.load(address -> {
+            if (!address.equals(Newsroom.GOOGLE)) throw new java.io.IOException();
+            return "<rss>" + entry("Как я экономлю лимиты Codex") + entry("OpenAI сбросит лимиты: как это работает") + entry("OpenAI снова сбросит лимиты Codex") + entry("Погода на завтра") + "</rss>";
+        }, new ArrayList<>(), 0, time("2026-12-28T10:00:00Z"), ZoneId.of(MOSCOW)).items;
+        assertEquals(Arrays.asList("OpenAI сбросит лимиты: как это работает", "OpenAI снова сбросит лимиты Codex"), Arrays.asList(items.get(0).title, items.get(1).title));
+        assertEquals(2, items.size());
+    }
+
+    private static String entry(String title) {
+        return "<item><title>" + title + " - Paper</title><pubDate>Mon, 28 Dec 2026 08:00:00 GMT</pubDate><source url=\"https://paper.example\">Paper</source></item>";
+    }
+
+    @Test
+    public void eachResetIsToldOnce() {
+        Told told = new Told();
+        told.first = true;
+        assertEquals("[]", tell(told, "2026-12-27T15:00:00Z", TIMED)); // the news on file at the install is no news
+        assertEquals("[]", tell(told, "2026-12-28T15:00:00Z", TIMED));
+        assertEquals("[SOON]", tell(told, "2026-12-28T23:00:00Z", TIMED));
+        assertEquals("[]", tell(told, "2026-12-28T23:30:00Z", TIMED));
+        assertEquals("[PROMISED]", tell(told, "2026-12-29T06:00:00Z", TIMED, NIGHT));
+        assertEquals("[]", tell(told, "2026-12-29T07:00:00Z", TIMED, NIGHT));
+        assertEquals("[SOON]", tell(told, "2026-12-29T23:05:00Z", TIMED, NIGHT));
+        Item done = note("OpenAI сбросила лимиты в пятый раз", "2026-12-30T06:00:00Z", ""), again = note("OpenAI Resets Codex Usage Limits for Fifth Consecutive Day", "2026-12-30T08:00:00Z", "");
+        assertEquals("[CAME]", tell(told, "2026-12-30T07:00:00Z", TIMED, NIGHT, done));
+        assertEquals("[]", tell(told, "2026-12-30T09:00:00Z", TIMED, NIGHT, done, again));
+    }
+
+    @Test
+    public void aLatePromiseSaysItAll() {
+        Told told = new Told();
+        assertEquals("[PROMISED]", tell(told, "2026-12-28T23:20:00Z", TIMED)); // the hour before has begun: one message, not two
+        assertEquals("[]", tell(told, "2026-12-28T23:40:00Z", TIMED));
+    }
+
+    private static String tell(Told told, String now, Item... items) {
+        return told.next(at(now, MOSCOW, items), time(now)).toString();
+    }
+
+    @Test
+    public void allColorsStayReadable() {
+        for (int r = 0; r <= 255; r += 51) for (int g = 0; g <= 255; g += 51) for (int b = 0; b <= 255; b += 51) for (boolean night : new boolean[]{false, true}) for (int plate : new int[]{Palette.PLATE, 0xFFFFFFFF, 0xFFF5C518}) {
+            Palette p = Palette.of(0xFF000000 | r << 16 | g << 8 | b, plate, night);
+            String name = r + " " + g + " " + b + " " + night;
+            assertTrue(name, Palette.contrast(p.ink, p.ground) >= 4.45 && Palette.contrast(p.soft, p.ground) >= 4.4 && Palette.contrast(p.soft, p.box) >= 4.4);
+            assertTrue(name, Palette.contrast(p.onAccent, p.accent) >= 4.45 && Palette.contrast(p.accent, p.ground) >= 1.13 && Palette.contrast(p.box, p.ground) >= 1.13);
         }
     }
 }

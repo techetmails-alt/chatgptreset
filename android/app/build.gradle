@@ -7,6 +7,9 @@ def signing = new Properties()
 def signingFile = rootProject.file('signing/signing.properties')
 if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
 
+// The app compares itself with this file in the repository to see if there is a newer version.
+def version = new groovy.json.JsonSlurper().parse(rootProject.file('../version.json'))
+
 android {
     namespace = 'app.chatgptreset'
     compileSdk = 36
@@ -15,8 +18,11 @@ android {
         applicationId = 'app.chatgptreset'
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = '1.0'
+        versionCode = version.code
+        versionName = version.name
+    }
+    buildFeatures {
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

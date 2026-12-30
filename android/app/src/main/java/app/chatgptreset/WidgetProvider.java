@@ -27,6 +27,7 @@ public final class WidgetProvider extends AppWidgetProvider {
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         redraw(context);
         LoadJob.start(context, false);
+        LoadJob.keep(context);
     }
 
     @Override
@@ -37,7 +38,7 @@ public final class WidgetProvider extends AppWidgetProvider {
     @Override
     public void onDisabled(Context context) {
         context.getSystemService(AlarmManager.class).cancel(send(context, TICK));
-        LoadJob.cancel(context);
+        LoadJob.keep(context);
     }
 
     static PendingIntent refresh(Context context) {
@@ -48,9 +49,13 @@ public final class WidgetProvider extends AppWidgetProvider {
         return PendingIntent.getBroadcast(context, 0, new Intent(context, WidgetProvider.class).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    static int[] ids(Context context) {
+        return AppWidgetManager.getInstance(context).getAppWidgetIds(new ComponentName(context, WidgetProvider.class));
+    }
+
     static void redraw(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        int[] ids = manager.getAppWidgetIds(new ComponentName(context, WidgetProvider.class));
+        int[] ids = ids(context);
         if (ids.length == 0) return;
         long now = System.currentTimeMillis();
         Store store = new Store(context);

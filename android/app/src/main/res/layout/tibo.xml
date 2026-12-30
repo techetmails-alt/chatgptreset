@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/tibo" android:layout_width="match_parent" android:layout_height="wrap_content" android:contentDescription="@string/tibo_out">
+    <ImageView android:id="@+id/tibo_plate" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/pill" />
+    <TextView android:id="@+id/tibo_strut" android:layout_width="1dp" android:layout_height="wrap_content" android:height="40dp" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:importantForAccessibility="noHideDescendants" android:paddingStart="8dp" android:paddingEnd="8dp">
+        <TextView android:id="@+id/tibo_words" style="@style/Words.Strong" android:text="@string/tibo" />
+        <ImageView android:id="@+id/tibo_icon" android:layout_width="14dp" android:layout_height="14dp" android:layout_marginStart="4dp" android:src="@drawable/ic_out" />
+    </LinearLayout>
+</FrameLayout>

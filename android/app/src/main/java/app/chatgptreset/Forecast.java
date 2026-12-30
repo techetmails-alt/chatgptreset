@@ -24,13 +24,17 @@ final class Forecast {
     boolean usual;          // the hour is that of the resets before, not one that the news names
     String before;          // the reset before it, or null
     boolean beforeDone;
-    String url;             // the news that names it
+    String url, headline = ""; // the news that names it
     long at;                // when it comes, or 0
+    boolean promised;       // the news names it, so it is more than what daily resets let expect
+    boolean last;           // the news calls it the last one for now
+    long cameAt;            // the last reset that has come by the news, or 0, and that news
+    String cameUrl, cameHeadline;
     boolean loaded;         // some news has come since the install
 
     /** A reset that one or more notes name, with its place in time. */
     private static final class Reset {
-        Item item;
+        Item item, proof; // proof: the note that says that it has come
         Event event;
         long at, end;
         boolean exact, usual, done;
@@ -53,15 +57,27 @@ final class Forecast {
             if (r.end <= now) last = r;
             else if (next == null) next = r;
         }
-        Item daily = null;
-        for (Item n : news) if (daily == null && n.daily && now - n.at < 3 * DAY) daily = n;
+        Item daily = null, end = null;
+        for (Item n : news) {
+            if (daily == null && n.daily && now - n.at < 3 * DAY) daily = n;
+            if (end == null && n.last && now - n.at < 14 * DAY) end = n;
+        }
 
         Forecast f = new Forecast();
         f.loaded = loaded;
-        if (next != null) return f.coming("Сброс обещан", next, last, now, zone);
+        for (Reset r : resets) if (r.done && r.end <= now) {
+            f.cameAt = r.at;
+            f.cameUrl = r.proof.url;
+            f.cameHeadline = r.proof.title;
+        }
+        if (next != null) {
+            f.promised = true;
+            f.last = isLast(next, end);
+            return f.coming("Сброс обещан", next, last, now, zone);
+        }
         if (daily != null && usual >= 0) {
             boolean over = false;
-            for (Item n : news) over |= n.open && n.at >= daily.at;
+            for (Item n : news) over |= (n.open || n.last) && n.at >= daily.at;
             if (!over) {
                 Reset r = new Reset();
                 r.item = daily;
@@ -72,28 +88,38 @@ final class Forecast {
                 return f.coming("Ждём сброс", r, last, now, zone);
             }
         }
-        Item fresh = news.isEmpty() ? null : news.get(0);
-        if (fresh != null && now - fresh.at < 2 * DAY && (last == null || fresh.at > last.end) && fresh.events.isEmpty()
-                && !fresh.open && !NoteReader.DONE.matcher(fresh.title).find()) {
+        Item fresh = null;
+        for (Item n : news) if (fresh == null && (n.soon || n.done)) fresh = n;
+        if (fresh != null && !fresh.done && now - fresh.at < 2 * DAY && (last == null || fresh.at > last.end) && fresh.events.isEmpty()
+                && !fresh.open && !fresh.last) {
+            f.promised = true;
             f.label = "Сброс обещан";
             f.value = fresh.daily ? "Ежедневно" : "Скоро";
             f.sub = "час не назван";
             f.url = fresh.url;
+            f.headline = fresh.title;
             f.setBefore(last, zone);
         } else if (last != null) {
             f.label = last.done ? "Сброс прошёл" : "Был обещан";
             f.value = date(last.at, zone);
             f.hour = last.exact && !last.usual ? clock(last.at, zone) : null;
             f.sub = "час не назван";
-            f.wait = "новый не обещан";
+            f.last = isLast(last, end);
+            f.wait = f.last ? "пока последний" : "новый не обещан";
             f.url = last.item.url;
+            f.headline = last.item.title;
         } else {
             f.label = "Сброс ChatGPT";
             f.value = loaded ? "Не обещан" : "Загрузка";
             f.sub = loaded ? "за 30 дней" : "новостей";
-            f.url = items.isEmpty() ? null : items.get(0).url;
+            for (Item n : items) if (f.url == null && !n.mute) f.url = n.url;
         }
         return f;
+    }
+
+    /** "The last one for now" holds until a later reset comes up. */
+    private static boolean isLast(Reset r, Item end) {
+        return end != null && r.at - end.at < 36 * HOUR;
     }
 
     private Forecast coming(String label, Reset r, Reset last, long now, ZoneId zone) {
@@ -105,6 +131,7 @@ final class Forecast {
         sub = "час не назван";
         wait = r.exact ? waitOf(r.at - now) : left <= 0 ? "сегодня" : left == 1 ? "завтра" : "через " + days(left);
         url = r.item.url;
+        headline = r.item.title;
         at = r.end;
         setBefore(last, zone);
         return this;
@@ -124,15 +151,18 @@ final class Forecast {
         named.sort(Comparator.comparingLong(r -> r.at));
         for (int i = 0; i < named.size(); ) {
             int from = i;
-            boolean done = false;
-            for (; i < named.size() && named.get(i).at - named.get(from).at < 12 * HOUR; i++) done |= named.get(i).event.done;
+            Item proof = null;
+            for (; i < named.size() && named.get(i).at - named.get(from).at < 12 * HOUR; i++) if (named.get(i).event.done) proof = better(proof, named.get(i).item);
             List<Reset> same = new ArrayList<>(named.subList(from, i));
-            same.sort(Comparator.<Reset>comparingInt(r -> r.event.kind.ordinal()).thenComparing(r -> !r.item.direct)
+            same.sort(Comparator.<Reset>comparingInt(r -> r.event.kind.ordinal()).thenComparing(r -> r.item.en).thenComparing(r -> !r.item.direct)
                     .thenComparing(r -> -r.event.written));
-            same.get(0).done = done;
-            all.add(same.get(0));
+            Reset it = same.get(0);
+            for (Reset r : same) if (it.item.en && !r.item.en) it.item = r.item; // a tap opens a Russian note where there is one
+            it.done = proof != null;
+            it.proof = proof;
+            all.add(it);
         }
-        for (Item n : news) if (NoteReader.DONE.matcher(n.title).find()) {
+        for (Item n : news) if (n.done) {
             Reset it = null;
             for (Reset r : all) if (r.at <= n.at + HOUR && n.at - r.at < 36 * HOUR && (it == null || r.at > it.at)) it = r;
             if (it == null) {
@@ -142,9 +172,15 @@ final class Forecast {
                 all.add(it);
             }
             it.done = true;
+            it.proof = better(it.proof, n);
         }
         all.sort(Comparator.comparingLong(r -> r.end));
         return all;
+    }
+
+    /** Of two notes the Russian one, then the one whose headline says it. */
+    private static Item better(Item a, Item b) {
+        return a == null || a.en && !b.en || a.en == b.en && !a.done && b.done ? b : a;
     }
 
     /**

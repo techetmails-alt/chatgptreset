@@ -9,7 +9,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The headlines under the date. A row on a reset has a dark blue mark. */
+/** The headlines under the date. The mark of one on a reset has the color of the plates. */
 public final class ListService extends RemoteViewsService {
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
@@ -19,9 +19,11 @@ public final class ListService extends RemoteViewsService {
     static final class Rows implements RemoteViewsFactory {
         private final Context context;
         private List<Item> items = new ArrayList<>();
+        private Skin skin;
 
         Rows(Context context) {
             this.context = context;
+            skin = new Skin(context);
         }
 
         @Override
@@ -29,7 +31,8 @@ public final class ListService extends RemoteViewsService {
 
         @Override
         public void onDataSetChanged() {
-            items = new Store(context).items();
+            items = new Store(context).shown();
+            skin = new Skin(context);
         }
 
         @Override
@@ -48,7 +51,7 @@ public final class ListService extends RemoteViewsService {
             Item n = now.get(i);
             v.setTextViewText(R.id.title, n.title);
             v.setTextViewText(R.id.meta, Forecast.date(n.at, ZoneId.systemDefault()) + " · " + n.site);
-            v.setImageViewResource(R.id.mark, n.reset ? R.drawable.mark_reset : R.drawable.mark);
+            skin.words(v, R.id.title, p -> p.ink).words(v, R.id.meta, p -> p.soft).picture(v, R.id.mark, p -> n.reset ? p.accent : p.soft);
             v.setOnClickFillInIntent(R.id.row, new Intent().putExtra(OpenActivity.URL, n.url));
             return v;
         }

@@ -16,7 +16,7 @@ final class Net implements Newsroom.Web {
         try {
             c.setConnectTimeout(15000);
             c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "LimitResetWidget/1.0 (Android)");
+            c.setRequestProperty("User-Agent", "LimitResetWidget (Android)");
             c.setRequestProperty("Accept-Language", "ru");
             if (c.getResponseCode() != 200) throw new IOException("status " + c.getResponseCode());
             try (InputStream in = c.getInputStream()) {

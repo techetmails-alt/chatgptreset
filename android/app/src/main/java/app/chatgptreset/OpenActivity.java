@@ -10,6 +10,7 @@ import android.widget.Toast;
 /** Hands the address of a tapped headline to the browser. It has no picture of its own. */
 public final class OpenActivity extends Activity {
     static final String URL = "url";
+    static final String TIBO = "https://x.com/thsottiaux"; // he leads Codex and is the first to say that a reset comes
 
     @Override
     protected void onCreate(Bundle state) {
@@ -23,7 +24,7 @@ public final class OpenActivity extends Activity {
         try {
             from.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (ActivityNotFoundException e) {
-            Toast.makeText(from, "Нет браузера, который откроет новость", Toast.LENGTH_LONG).show();
+            Toast.makeText(from, "Нет браузера, который откроет ссылку", Toast.LENGTH_LONG).show();
         }
     }
 }

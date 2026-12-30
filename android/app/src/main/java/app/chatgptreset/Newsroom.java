@@ -29,7 +29,7 @@ import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Gathers the headlines: Google News, two papers that give the whole text of a note, and Bing for direct addresses. */
+/** Gathers the headlines: Google News in Russian and in English, two papers that give the whole text of a note, and Bing for direct addresses. */
 final class Newsroom {
     /** Reads one address. The app uses the network, the tests use their own text. */
     interface Web {
@@ -47,43 +47,54 @@ final class Newsroom {
     }
 
     static final String GOOGLE = "https://news.google.com/rss/search?hl=ru&gl=RU&ceid=RU:ru&q=" + encode("(ChatGPT OR Codex OR OpenAI) (лимиты OR лимитов OR лимит) when:30d");
+    // The papers of the US often say first that a reset is promised, has come or is the last one.
+    static final String ENGLISH = "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q=" + encode("(ChatGPT OR Codex OR OpenAI) (reset OR resets) (limits OR limit OR usage OR quota OR quotas) when:14d");
     static final String BACKUP = "https://hn.algolia.com/api/v1/search_by_date?query=codex%20limits&tags=story&hitsPerPage=50";
     static final String[] BING = {
             "https://www.bing.com/news/search?setlang=ru&cc=ru&q=" + encode("сброс лимитов Codex"),
-            "https://www.bing.com/news/search?setlang=ru&cc=ru&q=" + encode("лимиты ChatGPT")};
+            "https://www.bing.com/news/search?setlang=ru&cc=ru&q=" + encode("лимиты ChatGPT"),
+            "https://www.bing.com/news/search?setlang=en&cc=us&q=" + encode("ChatGPT Codex limits reset")};
     static final String ROZETKED = "https://rozetked.me/search?q=" + encode("лимиты Codex");
     static final String GEEK = "https://the-geek.ru/wp-json/wp/v2/posts?search=" + encode("лимиты Codex") + "&per_page=4&_fields=link,title,date_gmt,modified_gmt,content";
 
-    private static final Pattern ABOUT = NoteReader.re("chatgpt|codex|openai|gpt"), LIMITS = NoteReader.re("лимит|квот|сброс|сбрас|limit|quota|reset"),
-            RESET = NoteReader.re("^(?!.*как работа).*(сброс|сбрас|обнул|восстанов|reset)");
+    private static final Pattern ABOUT = NoteReader.re("chatgpt|codex|openai|gpt"), LIMITS = NoteReader.re("лимит|квот|сброс|сбрас|limit|quota|reset");
+    // Advice and price lists change no limit. A headline that tells of a reset stays.
+    private static final Pattern ADVICE = NoteReader.re("(?<![а-яё])(как (я|в|мы|не|работа[а-яё]*|экономить|сэкономить|обойти|получить|проверить|узнать|продлить|увеличить|настроить|использовать)|почему|зачем|на что потратить"
+            + "|что такое|что выросло|что предвещает|без лимитов|тарифы|цены|гайд|инструкци[а-яё]*|способ[а-яё]*|совет[а-яё]*|лайфхак[а-яё]*|обзор|сравнение)(?![а-яё])");
+    private static final Pattern TOLD = NoteReader.re("сброс(ит|ят|ила|или|ится|ятся|ился)|сбрасыва|обнул|восстанов(ит|ила|ят|или)");
     private static final Pattern HEAD = Pattern.compile("<h2[^>]*>\\s*<a\\s+href=\"(https://rozetked\\.me/[^\"]+)\"[^>]*>([\\s\\S]*?)</a>"),
             STAMP = Pattern.compile("data-datum=\"([0-9-]+) ([0-9:]+)\""), PARAGRAPH = Pattern.compile("<p class=\"__paragraph[^>]*>([\\s\\S]*?)</p>"),
             SOURCE = Pattern.compile("<source url=\"https?://([^\"/]+)"), PAPER = Pattern.compile("^https://(rozetked\\.me|the-geek\\.ru)/"),
             CARD = Pattern.compile("<[^<>]*data-title=\"([^\"]*)\"[^<>]*>"), CARD_URL = Pattern.compile("(?:data-)?url=\"(https://[^\"]+)\""),
             CODE = Pattern.compile("&#([0-9]{1,7});");
     private static final long DAY = NoteReader.DAY;
-    private static final int MOST = 24;
+    private static final int MOST = 24, MOST_ENGLISH = 12, SHORT = 90;
 
     private Newsroom() { }
 
     /** Throws if no source answers. Then the news on file stays as it was. */
     static News load(Web web, List<Item> old, long linksAt, long now, ZoneId zone) throws IOException {
-        ExecutorService pool = Executors.newFixedThreadPool(3);
+        ExecutorService pool = Executors.newFixedThreadPool(4);
         try {
-            Future<List<Item>> google = pool.submit(() -> google(web.get(GOOGLE)));
+            Future<List<Item>> google = pool.submit(() -> google(web.get(GOOGLE))), us = pool.submit(() -> google(web.get(ENGLISH)));
             Future<List<Item>> rozetked = pool.submit(() -> rozetked(web.get(ROZETKED)));
             Future<List<Item>> geek = pool.submit(() -> geek(web.get(GEEK)));
-            List<Item> papers = new ArrayList<>(), wide = result(google);
+            List<Item> papers = new ArrayList<>(), wide = result(google), english = result(us);
             for (Future<List<Item>> paper : Arrays.asList(rozetked, geek)) {
                 List<Item> notes = result(paper);
                 if (notes != null) papers.addAll(notes);
             }
             papers.removeIf(n -> n.title.isEmpty() || n.at <= 0 || n.url == null || !PAPER.matcher(n.url).find());
-            if (wide == null && papers.isEmpty()) wide = backup(web.get(BACKUP));
+            if (wide == null && english == null && papers.isEmpty()) wide = backup(web.get(BACKUP));
+            // Where Google does not answer, its older headlines stay.
+            if (wide == null) (wide = new ArrayList<>(old)).removeIf(n -> n.en);
+            if (english == null) (english = new ArrayList<>(old)).removeIf(n -> !n.en);
 
-            List<Item> got = new ArrayList<>(papers);
-            got.addAll(wide != null ? wide : old); // where Google does not answer, its older headlines stay
-            List<Item> items = pick(got, now, zone);
+            Set<String> own = new HashSet<>();
+            for (Item n : papers) own.add(key(n.title));
+            wide.removeIf(n -> own.contains(key(n.title))); // the papers have the text
+            wide.addAll(0, papers);
+            List<Item> items = pick(wide, english, now, zone);
             linksAt = address(web, pool, items, old, linksAt, now);
             return new News(items, linksAt);
         } catch (JSONException e) {
@@ -101,28 +112,48 @@ final class Newsroom {
         }
     }
 
-    private static List<Item> pick(List<Item> got, long now, ZoneId zone) {
-        List<Item> all = new ArrayList<>(), items = new ArrayList<>();
-        for (Item n : got) if (n.at > now - 30 * DAY && ABOUT.matcher(n.title).find() && LIMITS.matcher(n.title).find()) all.add(n);
+    private static List<Item> pick(List<Item> wide, List<Item> english, long now, ZoneId zone) {
+        wide.removeIf(n -> !ABOUT.matcher(n.title).find() || !LIMITS.matcher(n.title).find() || ADVICE.matcher(n.title).find() && !TOLD.matcher(n.title).find());
+        Set<Item> us = new HashSet<>(english);
+        List<Item> all = new ArrayList<>(wide), ours = new ArrayList<>(), theirs = new ArrayList<>(), items = new ArrayList<>();
+        all.addAll(english);
+        all.removeIf(n -> n.title.isEmpty() || n.at <= now - 30 * DAY);
+        Comparator<Item> newest = Comparator.comparingLong(n -> -n.at);
+        all.sort(newest);
         Set<String> seen = new HashSet<>();
-        List<Item> single = new ArrayList<>();
-        for (Item n : all) if (seen.add(key(n.title))) single.add(n); // the papers come first: they have the text
-        single.sort(Comparator.comparingLong(n -> -n.at));
-        for (Item n : single) n.reset = RESET.matcher(n.title).find();
-        for (Item n : single) {
-            boolean needed = !n.text.isEmpty() || n.title.length() <= 90;
+        for (Item n : all) if (seen.add(key(n.title))) {
+            if (n.events == null) NoteReader.fill(n);
+            if (!us.contains(n)) ours.add(n);
+            else if (n.en && n.reset) theirs.add(n);
+        }
+        for (Item n : ours) {
+            boolean needed = !n.text.isEmpty() || n.title.length() <= SHORT;
             if (!needed) { // a very long headline goes if a short one says the same that day
                 needed = true;
-                for (Item o : single) if (o.title.length() <= 90 && o.reset == n.reset && Forecast.date(o.at, zone).equals(Forecast.date(n.at, zone))) needed = false;
+                for (Item o : ours) if (o.title.length() <= SHORT && o.reset == n.reset && sameDay(o, n, zone)) needed = false;
             }
             if (needed && items.size() < MOST) items.add(n);
         }
-        for (Item n : items) if (n.events == null) {
-            n.events = n.reset ? NoteReader.read(n) : new ArrayList<>();
-            n.daily = n.reset && NoteReader.saysDaily(n.title + " " + n.text);
-            n.open = n.reset && NoteReader.saysOpen(n.text);
+        // Of the English ones the list shows 1 a day, if it says that a reset has come or is the last one, or if no Russian one tells of a reset that day. The date uses them all.
+        List<Item> told = new ArrayList<>(items), shown = new ArrayList<>();
+        if (theirs.size() > MOST_ENGLISH) theirs = new ArrayList<>(theirs.subList(0, MOST_ENGLISH));
+        theirs.sort(Comparator.<Item, Boolean>comparing(n -> !n.last).thenComparing(n -> !n.done).thenComparing(newest));
+        for (Item n : theirs) {
+            n.mute = !n.last && !n.done;
+            if (n.mute) {
+                n.mute = false;
+                for (Item o : told) n.mute |= o.reset && sameDay(o, n, zone);
+            }
+            for (Item o : shown) n.mute |= sameDay(o, n, zone);
+            if (!n.mute) shown.add(n);
         }
+        items.addAll(theirs);
+        items.sort(newest);
         return items;
+    }
+
+    private static boolean sameDay(Item a, Item b, ZoneId zone) {
+        return Forecast.date(a.at, zone).equals(Forecast.date(b.at, zone));
     }
 
     /**

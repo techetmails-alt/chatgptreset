@@ -12,6 +12,7 @@ import java.util.List;
 
 /** The news on file, so that the widget has something to show before and without a load. */
 final class Store {
+    private static final int FORMAT = 2; // of the items: version 1.0 knew less of each
     final SharedPreferences file;
 
     Store(Context context) {
@@ -29,6 +30,17 @@ final class Store {
         return items;
     }
 
+    /** Those for the eye. The others only help to find the date. */
+    List<Item> shown() {
+        List<Item> items = items();
+        items.removeIf(n -> n.mute);
+        return items;
+    }
+
+    boolean isOlderThan(long ms) {
+        return Math.abs(System.currentTimeMillis() - loadedAt()) > ms || file.getInt("format", 1) != FORMAT;
+    }
+
     long loadedAt() {
         return file.getLong("loadedAt", 0);
     }
@@ -44,7 +56,7 @@ final class Store {
     void save(Newsroom.News news, long now) throws JSONException {
         JSONArray list = new JSONArray();
         for (Item n : news.items) list.put(n.toJson());
-        file.edit().putString("items", list.toString()).putLong("loadedAt", now).putLong("linksAt", news.linksAt).putBoolean("failed", false).apply();
+        file.edit().putString("items", list.toString()).putLong("loadedAt", now).putLong("linksAt", news.linksAt).putBoolean("failed", false).putInt("format", FORMAT).apply();
     }
 
     void fail() {
