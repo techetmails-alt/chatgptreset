@@ -12,6 +12,7 @@ final class Item {
     String title = "", site = "", home = "", text = "";
     String url;                 // null until an address is known
     long at, changed;           // when it was written, when it was last changed (0: unknown)
+    long by;                    // an update of the note says that a reset had come by then (0: none does)
     boolean reset, daily, open; // on a reset; says "every day"; says that nobody knows if there will be another one
     boolean soon, done, last;   // a reset is promised; it has come; it is the last one for now
     boolean en, mute;           // in English; it counts for the date, but the list does not show it
@@ -40,7 +41,7 @@ final class Item {
             list.put(new JSONObject().put("day", e.day).put("clock", e.clock).put("kind", e.kind.name()).put("done", e.done).put("written", e.written));
         return new JSONObject().put("title", title).put("site", site).put("home", home).put("url", url).put("at", at)
                 .put("reset", reset).put("daily", daily).put("open", open).put("direct", direct)
-                .put("soon", soon).put("done", done).put("last", last).put("en", en).put("mute", mute).put("events", list);
+                .put("soon", soon).put("done", done).put("last", last).put("by", by).put("en", en).put("mute", mute).put("events", list);
     }
 
     static Item fromJson(JSONObject o) throws JSONException {
@@ -57,6 +58,7 @@ final class Item {
         n.done = o.optBoolean("done"); // version 1.0 did not write this one and those below
         n.soon = o.optBoolean("soon", n.reset);
         n.last = o.optBoolean("last");
+        n.by = o.optLong("by");
         n.en = o.optBoolean("en");
         n.mute = o.optBoolean("mute");
         n.events = new ArrayList<>();

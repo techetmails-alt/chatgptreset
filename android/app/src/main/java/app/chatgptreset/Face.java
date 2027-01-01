@@ -114,7 +114,6 @@ final class Face {
     /** 2 cells wide: the words one under the other. In the low one the button takes the room that is left, in the high one the headlines follow it. */
     private static void column(Context context, RemoteViews v, Skin skin, boolean high, float room, int rows, Forecast f, String age) {
         text(v, R.id.label, wide(f.label, 13) > room ? shorter(f.label) : f.label);
-        see(v, R.id.usual, f.usual && room >= 134);
         int small = wide(f.wait, 15) <= room ? 15 : 13;
         String wait = fit(f.wait, small, room);
         size(v, R.id.wait, small);
@@ -138,6 +137,23 @@ final class Face {
             }
             left -= need;
         }
+        boolean tight = false;
+        String beside = "";
+        if (!high && f.hour != null && left < 30) { // the wait moves beside the hour and gives its line to the button
+            float gain = rows - 22 - line - lines(context, 28) - lines(context, 17) - (age.isEmpty() ? 0 : line + 4);
+            tight = gain >= 30;
+            if (tight) {
+                left = gain;
+                for (int type : new int[]{17, 15}) if (beside.isEmpty()) {
+                    beside = beside(f.wait, room - wide(f.hour, type) - 24);
+                    if (!beside.isEmpty()) hour = type;
+                }
+                text(v, R.id.wait, "");
+                skin.words(v, R.id.usual, p -> p.ink);
+            }
+        }
+        v.setTextViewText(R.id.usual, tight ? beside : context.getString(R.string.usual));
+        see(v, R.id.usual, tight ? !beside.isEmpty() : f.usual && room >= 134);
         size(v, R.id.hour, hour);
         text(v, R.id.sub, sub ? f.sub : "");
         float button = high ? 36 : Math.min(Math.min(56, rows * 0.42f), left);
@@ -162,7 +178,7 @@ final class Face {
         see(v, R.id.tibo, button);
         tibo(context, v, skin, 36, false, room - words >= 72, 13);
         if (button) room -= room - words >= 72 ? 72 : 54;
-        text(v, R.id.label, room < 92 ? shorter(f.label) : f.label);
+        text(v, R.id.label, wide(f.label, 13) > room ? shorter(f.label) : f.label);
         boolean line = room < 140 && f.hour != null; // no room for the plate: "30 дек., 03:00"
         if (line) {
             v.setTextViewText(R.id.value, f.value + ", " + f.hour.substring(2));
@@ -225,6 +241,12 @@ final class Face {
     /** The words on what comes next, shorter ones where the room is narrow. */
     private static String fit(String wait, int size, float room) {
         return wide(wait, size) <= room ? wait : wait.replace("новый не обещан", "нового нет").replace("пока последний", "последний");
+    }
+
+    /** "через 7,5 ч" beside the hour is "ещё 7,5 ч" or "7,5 ч", or nothing where even that is too wide. */
+    private static String beside(String wait, float room) {
+        for (String t : new String[]{wait, wait.replace("через", "ещё"), wait.replace("через ", "")}) if (wide(t, 13) <= room) return t;
+        return "";
     }
 
     /** The largest size at which the day fits on one line. */

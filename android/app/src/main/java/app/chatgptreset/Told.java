@@ -24,7 +24,7 @@ final class Told {
             all.add(Alert.PROMISED);
         }
         long left = f.at - now;
-        if (f.hour != null && left > 0 && left <= AHEAD + 5 * 60000 && Math.abs(f.at - soon) > 12 * HOUR) {
+        if (f.promised && f.hour != null && left > 0 && left <= AHEAD + 5 * 60000 && Math.abs(f.at - soon) > 12 * HOUR) {
             soon = f.at;
             if (!all.contains(Alert.PROMISED)) all.add(Alert.SOON); // else that message has just said it
         }

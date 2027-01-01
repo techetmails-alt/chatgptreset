@@ -12,7 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-/** What the widget says: the promised reset, else the one to expect while they are daily, else the last one. */
+/** What the widget says: the promised reset, else, as a guess, the next one while they are daily, else the last one. */
 final class Forecast {
     private static final long HOUR = NoteReader.HOUR, DAY = NoteReader.DAY, HALF = HOUR / 2;
     private static final String[] MONTHS = {"янв.", "февр.", "мар.", "апр.", "мая", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."};
@@ -51,7 +51,7 @@ final class Forecast {
                 usual = e.clock;
             }
 
-        List<Reset> resets = resetsOf(news, usual);
+        List<Reset> resets = resetsOf(news, usual, now);
         Reset last = null, next = null;
         for (Reset r : resets) {
             if (r.end <= now) last = r;
@@ -85,12 +85,12 @@ final class Forecast {
                 if (r.at <= now) r.at += DAY;
                 r.end = r.at;
                 r.exact = r.usual = true;
-                return f.coming("Ждём сброс", r, last, now, zone);
+                return f.coming("Возможен сброс", r, last, now, zone);
             }
         }
         Item fresh = null;
         for (Item n : news) if (fresh == null && (n.soon || n.done)) fresh = n;
-        if (fresh != null && !fresh.done && now - fresh.at < 2 * DAY && (last == null || fresh.at > last.end) && fresh.events.isEmpty()
+        if (fresh != null && !fresh.done && now - fresh.at < 2 * DAY && (last == null || fresh.at > last.end + (NoteReader.looksAhead(fresh) ? 0 : 12 * HOUR)) && fresh.events.isEmpty()
                 && !fresh.open && !fresh.last) {
             f.promised = true;
             f.label = "Сброс обещан";
@@ -145,7 +145,7 @@ final class Forecast {
     }
 
     /** News on the same reset, less than 12 hours apart, is 1 reset. The most exact note names it, any of them can say that it has come. */
-    private static List<Reset> resetsOf(List<Item> news, long usual) {
+    private static List<Reset> resetsOf(List<Item> news, long usual, long now) {
         List<Reset> named = new ArrayList<>(), all = new ArrayList<>();
         for (Item n : news) for (Event e : n.events) named.add(place(n, e, usual));
         named.sort(Comparator.comparingLong(r -> r.at));
@@ -162,13 +162,15 @@ final class Forecast {
             it.proof = proof;
             all.add(it);
         }
-        for (Item n : news) if (n.done) {
+        for (Item n : news) if (n.by > 0 || n.done) {
+            long by = n.by > 0 ? n.by : n.at;
+            if (by > now) continue;
             Reset it = null;
-            for (Reset r : all) if (r.at <= n.at + HOUR && n.at - r.at < 36 * HOUR && (it == null || r.at > it.at)) it = r;
+            for (Reset r : all) if (r.at <= by + HOUR && by - r.at < 36 * HOUR && (it == null || r.at > it.at)) it = r;
             if (it == null) {
                 it = new Reset();
                 it.item = n;
-                it.at = it.end = n.at;
+                it.at = it.end = by;
                 all.add(it);
             }
             it.done = true;

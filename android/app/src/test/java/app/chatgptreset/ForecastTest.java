@@ -61,7 +61,7 @@ public class ForecastTest {
 
     @Test
     public void dailyResetsGoOn() {
-        check(at("2026-12-29T06:00:00Z", MOSCOW, TIMED), "Ждём сброс", "30 дек.", "≈ 03:00", "через 18 ч");
+        check(at("2026-12-29T06:00:00Z", MOSCOW, TIMED), "Возможен сброс", "30 дек.", "≈ 03:00", "через 18 ч");
     }
 
     @Test
@@ -119,6 +119,41 @@ public class ForecastTest {
         assertEquals(done.title, f.cameHeadline);
         assertEquals("OpenAI ещё раз сбросит лимиты — 29 декабря", f.headline); // a tap opens the Russian note
         assertFalse(at("2027-01-04T10:00:00Z", MOSCOW, NIGHT, last, done, note("OpenAI сбросит лимиты Codex 5 января в 03:00", "2027-01-04T09:00:00Z", "")).last);
+    }
+
+    private static Item changed(String title, String at, String changed, String text) {
+        Item n = new Item();
+        n.title = title;
+        n.text = text;
+        n.url = "https://example.com/";
+        n.at = time(at);
+        n.changed = time(changed);
+        NoteReader.fill(n);
+        return n;
+    }
+
+    /** The news of 1 January 2027, which version 1.1 took for the promise of one more reset. */
+    @Test
+    public void fiveDailyRoundsPromiseNoSixth() {
+        Item soon = note("OpenAI анонсировала шестой сброс лимитов Codex за неделю — в ночь на 1 января", "2026-12-31T06:30:00Z", "");
+        Item five = note("OpenAI Announces Full Codex Usage Reset After Five Daily Rounds", "2027-01-01T02:30:00Z", "");
+        String rest = " 31 декабря по времени США состоится ещё один сброс лимитов. В Москве сброс может состояться уже в ночь на 1 января.";
+        Item came = changed("OpenAI сбросила лимиты Codex к Новому году", "2026-12-31T07:47:00Z", "2027-01-01T04:18:00Z", "Обновлено 1 января в 07:18. В 04:10 (МСК) Тибо Соттио подтвердил , что полный сброс лимитов состоялся." + rest);
+        Item not = changed("OpenAI сбросит лимиты Codex к Новому году", "2026-12-31T07:47:00Z", "2027-01-01T04:18:00Z", "Обновлено 1 января в 07:18. Тибо Соттио сообщил , что сброс ещё не состоялся." + rest);
+        check(at("2026-12-31T10:00:00Z", "Europe/Prague", TIMED, NIGHT, soon), "Сброс обещан", "1 янв.", "≈ 01:00", "через 14 ч");
+        check(at("2027-01-01T03:30:00Z", "Europe/Prague", TIMED, NIGHT, soon, five), "Был обещан", "1 янв.", null, "новый не обещан");
+        Forecast f = at("2027-01-01T16:41:00Z", "Europe/Prague", TIMED, NIGHT, soon, came, five);
+        check(f, "Сброс прошёл", "1 янв.", null, "новый не обещан");
+        assertEquals(came.title, f.cameHeadline);
+        assertEquals("Был обещан", at("2027-01-01T16:41:00Z", "Europe/Prague", TIMED, NIGHT, soon, not).label);
+        check(at("2027-01-03T10:00:00Z", "Europe/Prague", TIMED, NIGHT, soon, came, five), "Сброс прошёл", "1 янв.", null, "новый не обещан");
+    }
+
+    /** A guess from daily resets is no news, so it rings no bell. */
+    @Test
+    public void aGuessIsNotTold() {
+        Told told = new Told();
+        assertEquals("[]", tell(told, "2026-12-29T23:05:00Z", TIMED));
     }
 
     @Test

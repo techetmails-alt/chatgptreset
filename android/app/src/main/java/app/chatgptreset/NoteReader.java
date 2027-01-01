@@ -33,8 +33,10 @@ final class NoteReader {
     private static final Pattern RUSSIAN = re("[а-яё]"), RESET = re("сброс|сбрас|обнул|восстанов|reset");
     private static final Pattern DONE = re("сбросил[аи]|обнулил[аи]|восстановил[аи]|обнуляет|обнуляют|сброшены|обнулены");
     private static final Pattern LAST = re("пока последн|последн[а-яё]+ (на|в) (ближайш|эт|праздн|год)|(станет|будет|стал|назвал[аи]?) ([а-яё]+ ){0,3}последним|больше сбросов (не|пока)");
-    private static final Pattern CAME = re("состоял|случил|заверш|прош[её]л|сбросила|обнулила|восстановила|о восстановлении|восстановлен");
-    private static final Pattern DAILY = re("ежедневн|кажд(ый|ые) (день|сутки)");
+    private static final Pattern CAME = re("(?<!не )(состоял|случил|заверш|прош[её]л|сбросила|обнулила|восстановила|о восстановлении|восстановлен)");
+    private static final Pattern DAILY = re("ежедневн|кажд(ый|ые) (день|сутки)"); // the next one: "после пяти ежедневных сбросов"
+    private static final Pattern NO_MORE = re("(после|заверш|законч|прекра|останов)[^.]{0,40}ежедневн|ежедневн[^.]{0,40}(заверш|законч|прекра|останов|больше не)");
+    private static final Pattern STARTED = re("(запустил|пров[её]л|начал)[аи]?\\s[^.]*(сброс|сбрас|ресет)"), STAMPED = re("^обновлено\\s+([0-9]{1,2})\\s+(" + NAME + ")[^0-9]{1,12}([0-9]{1,2}):([0-9]{2})");
     private static final Pattern ON = re("сброс|сбрас|ресет|обнул|восстан|лимит|квот|обновлени|раскат|произойд|состоя");
     private static final Pattern STAMP = re("^(обновлено|опубликовано)");
     private static final Pattern EARLIER = re("предыдущ|перв|втор|трет");
@@ -56,6 +58,8 @@ final class NoteReader {
     private static final Pattern PLAN = re("\\b(to|will|may|might|could)\\s+(\\w+\\s+){0,2}reset\\b|\\b(plan|schedule|announce|promise|tease|prepare|confirm)(s|d|ed)?\\b.*\\bresets?\\b"
             + "|\\bresets?\\b.*\\b(coming|tomorrow|soon|scheduled|planned|(by|before)\\s+(\\d|" + EN_NAME + "))|\\b(another|new|second|third|fourth|fifth|next)\\s+(\\w+\\s+){0,2}reset\\b");
     private static final Pattern EN_CAME = re("\\b(have|has|had|were|was|been|are)\\s+(just\\s+|now\\s+)?reset\\b|\\bopenai(\\s+(codex|team|lead))*\\s+(just\\s+|again\\s+|quietly\\s+)?resets?\\b|\\b(limits?|quotas?)\\s+(just\\s+)?reset\\b");
+    private static final Pattern EN_NO_MORE = re("\\b(after|following|ends?|ended|stops?|last|final|two|three|four|five|six|seven|\\d+)\\s+(\\w+\\s+){0,3}daily\\b"); // "after five daily rounds"
+    private static final Pattern EN_AHEAD = re("\\b(will|may|might|could|plans?|coming|soon|tomorrow|another|next|new(?! year)|again|teases?|promises?|to\\s+(\\w+\\s+){0,2}reset)\\b");
     private static final Pattern EN_LAST = re("\\b(last|final)\\s+(one\\s+|reset\\s+)?(for now|of the (year|holidays?|season))\\b|\\b(the|its)\\s+(last|final)\\s+(holiday\\s+|usage\\s+|limits?\\s+)?(one|reset)\\b|\\bno (more|further) resets\\b");
     private static final Pattern EN_CLOCK = re("(?<![\\d:])(\\d{1,2})(?::(\\d{2}))?\\s*(?:([ap])\\.?m\\.?)?\\s*\\(?(UTC|GMT|E[SD]?T|Eastern|P[SD]?T|Pacific|C[SD]T|CET|Beijing|MSK|Moscow)\\b([+-]\\d{1,2})?");
 
@@ -75,9 +79,31 @@ final class NoteReader {
         n.done = DONE.matcher(n.title).find();
         n.soon = !n.done;
         n.last = LAST.matcher(said).find();
-        n.daily = DAILY.matcher(said).find();
+        n.daily = DAILY.matcher(said).find() && !NO_MORE.matcher(said).find();
+        n.by = cameBy(n);
         n.open = saysOpen(n.text);
         n.events = read(n);
+    }
+
+    /** Whether an English headline says no more than that a reset is announced: soon after a reset it tells of that one. */
+    static boolean looksAhead(Item n) {
+        return !n.en || EN_AHEAD.matcher(n.title).find();
+    }
+
+    /**
+     * "Обновлено 1 января в 07:18. В 04:10 Тибо подтвердил, что сброс состоялся": by the hour of the update a reset had come,
+     * though the note names no date for it.
+     */
+    private static long cameBy(Item n) {
+        long written = n.changed > 0 ? n.changed : n.at, by = 0;
+        String[] lines = n.text.split("(?<=[.!?])\\s+");
+        for (int i = 0; i + 1 < lines.length; i++) {
+            Matcher m = STAMPED.matcher(lines[i]);
+            String said = lines[i + 1];
+            if (m.find() && ON.matcher(said).find() && (CAME.matcher(said).find() || STARTED.matcher(said).find()) && inSentence(said, written, false).isEmpty())
+                by = Math.max(by, nearest(Integer.parseInt(m.group(1)), monthOf(m.group(2)), written) + Integer.parseInt(m.group(3)) * HOUR + Integer.parseInt(m.group(4)) * 60000L);
+        }
+        return by;
     }
 
     private static void fillEnglish(Item n) {
@@ -93,7 +119,7 @@ final class NoteReader {
         n.done = ours && came && !(event != null && !plan && event.day > n.at);
         n.last = ours && EN_LAST.matcher(n.title).find();
         n.soon = ours && (plan || event != null && !n.done);
-        n.daily = n.soon && plan && EN_DAILY.matcher(n.title).find();
+        n.daily = n.soon && plan && EN_DAILY.matcher(n.title).find() && !EN_NO_MORE.matcher(n.title).find();
         n.reset = n.soon || n.done || n.last;
         if (event == null || !n.soon) return;
         event.written = n.at;

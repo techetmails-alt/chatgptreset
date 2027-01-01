@@ -39,7 +39,7 @@ final class Notifier {
 
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         PendingIntent wake = PendingIntent.getBroadcast(context, 0, new Intent(context, WakeReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        if (f.hour != null && f.at - Told.AHEAD > now && settings.wants(Alert.SOON)) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, f.at - Told.AHEAD, wake);
+        if (f.promised && f.hour != null && f.at - Told.AHEAD > now && settings.wants(Alert.SOON)) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, f.at - Told.AHEAD, wake);
         else alarms.cancel(wake);
     }
 
